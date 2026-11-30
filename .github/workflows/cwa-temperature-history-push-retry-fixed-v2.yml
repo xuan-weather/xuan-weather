@@ -2,8 +2,11 @@ name: CWA 10-Minute Temperature + Rainfall + Wind/Gust History
 
 on:
   workflow_dispatch:
-  repository_dispatch:
-    types: [cwa-external-timer]
+  workflow_run:
+    workflows:
+      - "CWA Weather Data"
+    types:
+      - completed
 
 permissions:
   contents: write
@@ -15,191 +18,64 @@ concurrency:
 jobs:
   fetch-temperature-history:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 6
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fetch CWA O-A0003-001
+      - name: Reuse latest CWA datasets published by weather sync
+        run: |
+          set -euo pipefail
+          mkdir -p data/history /tmp
+          declare -A sources=(
+            ["/tmp/cwa-o-a0003-001.json"]="data/cwa-O-A0003-001.json"
+            ["/tmp/cwa-o-a0001-001.json"]="data/cwa-O-A0001-001.json"
+            ["/tmp/cwa-w-c0033-002.json"]="data/cwa-W-C0033-002.json"
+            ["/tmp/cwa-o-a0002-001.json"]="data/cwa-O-A0002-001.json"
+          )
+
+          for target in "${!sources[@]}"; do
+            source="${sources[$target]}"
+            if [[ ! -s "$source" ]]; then
+              echo "::error::找不到天氣同步已發布的資料：$source"
+              exit 1
+            fi
+            python -m json.tool "$source" >/dev/null
+            cp "$source" "$target"
+            echo "沿用最新天氣資料：$source"
+          done
+
+      - name: Fetch CWA C0B010 fallback station only
         env:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
         run: |
           set -euo pipefail
           : "${CWA_API_KEY:?找不到 CWA_API_KEY，請確認 GitHub Actions Secrets。}"
-          mkdir -p data/history
-          tmp_file="/tmp/cwa-o-a0003-001.json.tmp"
-          rm -f "$tmp_file"
-          if curl --silent --show-error --fail \\
-            --connect-timeout 10 --max-time 40 --http1.1 --ipv4 \\
-            --retry 1 --retry-delay 2 --retry-all-errors --retry-max-time 85 \\
-            -H "Accept: application/json" \\
-            -H "Authorization: ${CWA_API_KEY}" \\
-            -H "Cache-Control: no-cache, no-store, max-age=0" \\
-            -H "Pragma: no-cache" \\
-            "https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0003-001?format=JSON&_=$(date +%s%N)" \\
-            -o "$tmp_file"; then
-            if python -m json.tool "$tmp_file" >/dev/null 2>&1; then
-              mv "$tmp_file" "/tmp/cwa-o-a0003-001.json"
-              echo "O-A0003-001 下載成功且 JSON 驗證通過"
-            else
-              rm -f "$tmp_file"
-              echo "::warning::O-A0003-001 回傳內容不是有效 JSON。"
-            fi
-          else
-            rm -f "$tmp_file"
-            echo "::warning::O-A0003-001 下載逾時或失敗，保留舊資料。"
-          fi
-          if [[ ! -s "/tmp/cwa-o-a0003-001.json" && -s "data/cwa-O-A0003-001.json" ]]; then
-            echo "::warning::O-A0003-001 本次下載失敗，改用上一版成功資料。"
-            cp "data/cwa-O-A0003-001.json" "/tmp/cwa-o-a0003-001.json"
-          fi
-          if [[ ! -s "/tmp/cwa-o-a0003-001.json" ]]; then
-            echo "::error::O-A0003-001 沒有可用的有效資料或備援資料。"
-            exit 1
-          fi
-
-          # 七堵等 C0 自動站若沒有出現在全測站回傳中，
-          # 再以 stationId 明確補抓，仍使用同一個 CWA 10 分鐘資料集。
           tmp_file="/tmp/cwa-o-a0003-001-c0b010.json.tmp"
-          rm -f "$tmp_file"
-          if curl --silent --show-error --fail \\
-            --connect-timeout 10 --max-time 40 --http1.1 --ipv4 \\
-            --retry 1 --retry-delay 2 --retry-all-errors --retry-max-time 85 \\
-            -H "Accept: application/json" \\
-            -H "Authorization: ${CWA_API_KEY}" \\
-            -H "Cache-Control: no-cache, no-store, max-age=0" \\
-            -H "Pragma: no-cache" \\
-            "https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0003-001?format=JSON&stationId=C0B010&_=$(date +%s%N)" \\
-            -o "$tmp_file"; then
-            if python -m json.tool "$tmp_file" >/dev/null 2>&1; then
-              mv "$tmp_file" "/tmp/cwa-o-a0003-001-c0b010.json"
-              echo "O-A0003-001 下載成功且 JSON 驗證通過"
-            else
-              rm -f "$tmp_file"
-              echo "::warning::O-A0003-001 回傳內容不是有效 JSON。"
-            fi
-          else
-            rm -f "$tmp_file"
-            echo "::warning::O-A0003-001 下載逾時或失敗，保留舊資料。"
-          fi
-          if [[ ! -s "/tmp/cwa-o-a0003-001-c0b010.json" ]]; then
-            echo '{"records":{"Station":[]}}' > "/tmp/cwa-o-a0003-001-c0b010.json"
-            echo "::warning::O-A0003-001 本次下載失敗，建立空測站備援資料；不影響其他資料集流程。"
-          fi
-          if [[ ! -s "/tmp/cwa-o-a0003-001-c0b010.json" ]]; then
-            echo "::error::O-A0003-001 沒有可用的有效資料或備援資料。"
-            exit 1
-          fi
+          output="/tmp/cwa-o-a0003-001-c0b010.json"
+          rm -f "$tmp_file" "$output"
 
-      - name: Fetch CWA O-A0001-001 hourly fallback for C0 stations
-        env:
-          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
-        run: |
-          set -euo pipefail
-          : "${CWA_API_KEY:?找不到 CWA_API_KEY，請確認 GitHub Actions Secrets。}"
-          tmp_file="/tmp/cwa-o-a0001-001.json.tmp"
-          rm -f "$tmp_file"
-          if curl --silent --show-error --fail \\
-            --connect-timeout 10 --max-time 40 --http1.1 --ipv4 \\
-            --retry 1 --retry-delay 2 --retry-all-errors --retry-max-time 85 \\
-            -H "Accept: application/json" \\
-            -H "Authorization: ${CWA_API_KEY}" \\
-            -H "Cache-Control: no-cache, no-store, max-age=0" \\
-            -H "Pragma: no-cache" \\
-            "https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0001-001?format=JSON&_=$(date +%s%N)" \\
+          echo "只補抓主測站資料中可能缺少的 C0B010 七堵測站..."
+          if curl --silent --show-error --fail \
+            --connect-timeout 5 --max-time 12 --http1.1 --ipv4 \
+            -H "Accept: application/json" \
+            -H "Authorization: ${CWA_API_KEY}" \
+            -H "Cache-Control: no-cache, no-store, max-age=0" \
+            -H "Pragma: no-cache" \
+            "https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0003-001?format=JSON&stationId=C0B010&_=$(date +%s%N)" \
             -o "$tmp_file"; then
             if python -m json.tool "$tmp_file" >/dev/null 2>&1; then
-              mv "$tmp_file" "/tmp/cwa-o-a0001-001.json"
-              echo "O-A0001-001 下載成功且 JSON 驗證通過"
+              mv "$tmp_file" "$output"
+              echo "C0B010 補抓成功"
             else
               rm -f "$tmp_file"
-              echo "::warning::O-A0001-001 回傳內容不是有效 JSON。"
+              echo "::warning::C0B010 回傳不是有效 JSON，使用空補充資料；主測站資料不受影響。"
+              echo '{"records":{"Station":[]}}' > "$output"
             fi
           else
             rm -f "$tmp_file"
-            echo "::warning::O-A0001-001 下載逾時或失敗，保留舊資料。"
-          fi
-          if [[ ! -s "/tmp/cwa-o-a0001-001.json" && -s "data/cwa-O-A0001-001.json" ]]; then
-            echo "::warning::O-A0001-001 本次下載失敗，改用上一版成功資料。"
-            cp "data/cwa-O-A0001-001.json" "/tmp/cwa-o-a0001-001.json"
-          fi
-          if [[ ! -s "/tmp/cwa-o-a0001-001.json" ]]; then
-            echo "::error::O-A0001-001 沒有可用的有效資料或備援資料。"
-            exit 1
-          fi
-
-      - name: Fetch CWA official weather alert content W-C0033-002
-        env:
-          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
-        run: |
-          set -euo pipefail
-          : "${CWA_API_KEY:?找不到 CWA_API_KEY，請確認 GitHub Actions Secrets。}"
-          tmp_file="/tmp/cwa-w-c0033-002.json.tmp"
-          rm -f "$tmp_file"
-          if curl --silent --show-error --fail \\
-            --connect-timeout 10 --max-time 40 --http1.1 --ipv4 \\
-            --retry 1 --retry-delay 2 --retry-all-errors --retry-max-time 85 \\
-            -H "Accept: application/json" \\
-            -H "Authorization: ${CWA_API_KEY}" \\
-            -H "Cache-Control: no-cache, no-store, max-age=0" \\
-            -H "Pragma: no-cache" \\
-            "https://opendata.cwa.gov.tw/api/v1/rest/datastore/W-C0033-002?format=JSON&_=$(date +%s%N)" \\
-            -o "$tmp_file"; then
-            if python -m json.tool "$tmp_file" >/dev/null 2>&1; then
-              mv "$tmp_file" "/tmp/cwa-w-c0033-002.json"
-              echo "W-C0033-002 下載成功且 JSON 驗證通過"
-            else
-              rm -f "$tmp_file"
-              echo "::warning::W-C0033-002 回傳內容不是有效 JSON。"
-            fi
-          else
-            rm -f "$tmp_file"
-            echo "::warning::W-C0033-002 下載逾時或失敗，保留舊資料。"
-          fi
-          if [[ ! -s "/tmp/cwa-w-c0033-002.json" && -s "data/cwa-W-C0033-002.json" ]]; then
-            echo "::warning::W-C0033-002 本次下載失敗，改用上一版成功資料。"
-            cp "data/cwa-W-C0033-002.json" "/tmp/cwa-w-c0033-002.json"
-          fi
-          if [[ ! -s "/tmp/cwa-w-c0033-002.json" ]]; then
-            echo "::error::W-C0033-002 沒有可用的有效資料或備援資料。"
-            exit 1
-          fi
-
-      - name: Fetch CWA O-A0002-001 rainfall
-        env:
-          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
-        run: |
-          set -euo pipefail
-          : "${CWA_API_KEY:?找不到 CWA_API_KEY，請確認 GitHub Actions Secrets。}"
-          tmp_file="/tmp/cwa-o-a0002-001.json.tmp"
-          rm -f "$tmp_file"
-          if curl --silent --show-error --fail \\
-            --connect-timeout 10 --max-time 40 --http1.1 --ipv4 \\
-            --retry 1 --retry-delay 2 --retry-all-errors --retry-max-time 85 \\
-            -H "Accept: application/json" \\
-            -H "Authorization: ${CWA_API_KEY}" \\
-            -H "Cache-Control: no-cache, no-store, max-age=0" \\
-            -H "Pragma: no-cache" \\
-            "https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0002-001?format=JSON&_=$(date +%s%N)" \\
-            -o "$tmp_file"; then
-            if python -m json.tool "$tmp_file" >/dev/null 2>&1; then
-              mv "$tmp_file" "/tmp/cwa-o-a0002-001.json"
-              echo "O-A0002-001 下載成功且 JSON 驗證通過"
-            else
-              rm -f "$tmp_file"
-              echo "::warning::O-A0002-001 回傳內容不是有效 JSON。"
-            fi
-          else
-            rm -f "$tmp_file"
-            echo "::warning::O-A0002-001 下載逾時或失敗，保留舊資料。"
-          fi
-          if [[ ! -s "/tmp/cwa-o-a0002-001.json" && -s "data/cwa-O-A0002-001.json" ]]; then
-            echo "::warning::O-A0002-001 本次下載失敗，改用上一版成功資料。"
-            cp "data/cwa-O-A0002-001.json" "/tmp/cwa-o-a0002-001.json"
-          fi
-          if [[ ! -s "/tmp/cwa-o-a0002-001.json" ]]; then
-            echo "::error::O-A0002-001 沒有可用的有效資料或備援資料。"
-            exit 1
+            echo "::warning::C0B010 補抓逾時或失敗，使用空補充資料；主測站資料不受影響。"
+            echo '{"records":{"Station":[]}}' > "$output"
           fi
 
       - name: Validate downloaded CWA JSON before publishing
