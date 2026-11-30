@@ -58,7 +58,7 @@ jobs:
             E-A0016-001
           )
 
-          # 下載採每批 4 筆並行，縮短總等待時間；單筆失敗不影響其他資料集。
+          # CWA 近期多筆請求出現 TLS 成功但 0 bytes 回應；降至每批 2 筆，避免併發壓力。
           download_one() {
             local dataset="$1"
             local tmp_file="data/cwa-${dataset}.json.tmp"
@@ -76,8 +76,8 @@ jobs:
               echo "========================================"
               echo "開始下載 ${dataset}..."
               if curl --fail-with-body --silent --show-error \
-                --connect-timeout 5 \
-                --max-time 12 \
+                --connect-timeout 8 \
+                --max-time 25 \
                 --http1.1 --ipv4 --location \
                 --write-out $'\nCURL_METRICS http_code=%{http_code} connect=%{time_connect}s tls=%{time_appconnect}s total=%{time_total}s bytes=%{size_download}\n' \
                 -H "Accept: application/json" \
@@ -114,13 +114,13 @@ jobs:
             return 0
           }
 
-          # 每批最多 4 個請求，等該批結束才啟動下一批，避免瞬間打滿 CWA API。
-          for ((i=0; i<${#datasets[@]}; i+=4)); do
+          # 每批最多 2 個請求；單筆最多等待 25 秒，失敗即保留舊資料，不連續重試。
+          for ((i=0; i<${#datasets[@]}; i+=2)); do
             pids=()
-            batch_end=$((i + 4))
+            batch_end=$((i + 2))
             (( batch_end > ${#datasets[@]} )) && batch_end=${#datasets[@]}
 
-            echo "開始 CWA 並行下載批次 $((i / 4 + 1))..."
+            echo "開始 CWA 並行下載批次 $((i / 2 + 1))..."
             for ((j=i; j<batch_end; j++)); do
               download_one "${datasets[j]}" &
               pids+=("$!")
