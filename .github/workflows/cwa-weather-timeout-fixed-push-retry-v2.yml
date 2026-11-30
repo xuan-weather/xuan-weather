@@ -79,7 +79,7 @@ jobs:
                 --connect-timeout 5 \
                 --max-time 12 \
                 --http1.1 --ipv4 --location \
-                --write-out $'\\nCURL_METRICS http_code=%{http_code} connect=%{time_connect}s tls=%{time_appconnect}s total=%{time_total}s bytes=%{size_download}\\n' \
+                --write-out $'\nCURL_METRICS http_code=%{http_code} connect=%{time_connect}s tls=%{time_appconnect}s total=%{time_total}s bytes=%{size_download}\n' \
                 -H "Accept: application/json" \
                 -H "Authorization: ${CWA_API_KEY}" \
                 -H "Cache-Control: no-cache, no-store, max-age=0" \
