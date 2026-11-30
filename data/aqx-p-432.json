@@ -353,7 +353,7 @@
         "nox": "32.2",
         "no": "9.1",
         "wind_speed": "0.3",
-        "wind_direc": "",
+        "wind_direc": "37",
         "publishtime": "2026\/11\/30 08:00:00",
         "co_8hr": "0.2",
         "pm2.5_avg": "11.5",
