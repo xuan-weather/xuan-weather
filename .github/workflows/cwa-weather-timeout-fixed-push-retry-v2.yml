@@ -108,7 +108,9 @@ jobs:
               else
                 curl_status=$?
                 echo "::warning::${dataset} 檔案下載 API 請求失敗（curl exit ${curl_status}），保留上次成功資料。"
+                echo "curl stderr / 詳細錯誤："
                 cat "$log_file" >&2 || true
+                echo "curl 結束狀態：${curl_status}"
                 rm -f "$tmp_file"
                 return 0
               fi
@@ -198,7 +200,23 @@ jobs:
                 fi
               done
               if (( first_batch_success == 0 )); then
-                echo "::error::CWA API 首批測試失敗（O-A0003-001、O-A0001-001 均未取得新資料）。已停止後續請求並保留所有舊資料；請檢查 CWA 會員使用統計、授權碼狀態及 API 服務狀態。"
+                echo "========================================"
+                echo "CWA 首批失敗診斷：逐筆顯示 HTTP、重新導向、回應標頭與 curl 錯誤"
+                echo "========================================"
+                for ((j=i; j<batch_end; j++)); do
+                  dataset="${datasets[j]}"
+                  echo "----- ${dataset} -----"
+                  if [[ -f "/tmp/cwa-${dataset}.log" ]]; then
+                    cat "/tmp/cwa-${dataset}.log"
+                  else
+                    echo "找不到下載診斷紀錄：/tmp/cwa-${dataset}.log"
+                  fi
+                  if [[ -f "/tmp/cwa-${dataset}.headers" ]]; then
+                    echo "----- response headers（遮蔽可能的敏感資訊）-----"
+                    grep -iE '^(HTTP/|content-type:|content-length:|location:|etag:|last-modified:|retry-after:|server:|x-amz-|via:)' "/tmp/cwa-${dataset}.headers" | sed -E 's/(Authorization[=: ]+)[^&[:space:]]+/\1[REDACTED]/Ig' || true
+                  fi
+                done
+                echo "::error::CWA 檔案下載 API 首批測試失敗。已停止後續請求並保留所有舊資料；請依上方 HTTP 狀態、Location、curl 錯誤判斷原因。"
                 exit 1
               fi
             fi
