@@ -24,72 +24,97 @@ jobs:
           fetch-depth: 1
 
       - name: Fetch CWA significant felt earthquake reports
-        timeout-minutes: 2
+        timeout-minutes: 1
         env:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
         run: |
           set -euo pipefail
           mkdir -p data
 
-          curl --silent --show-error --fail --connect-timeout 5 --max-time 20 --retry 1 --retry-delay 2 --retry-max-time 25 \
+          if [[ -z "${CWA_API_KEY:-}" ]]; then
+            echo "::warning::找不到 CWA_API_KEY，跳過 E-A0015-001，保留既有資料。"
+            exit 0
+          fi
+
+          tmp_file="data/cwa-E-A0015-001.json.tmp"
+          rm -f "$tmp_file"
+
+          echo "開始下載 E-A0015-001..."
+          if curl --silent --show-error --fail --connect-timeout 5 --max-time 12 \
+            --retry 0 \
             -H "Accept: application/json" \
             "https://opendata.cwa.gov.tw/api/v1/rest/datastore/E-A0015-001?Authorization=${CWA_API_KEY}&format=JSON" \
-            -o data/cwa-E-A0015-001.json
-
-          python - <<'PY'
+            -o "$tmp_file"; then
+            if python - "$tmp_file" <<'PY'
           import json
+          import sys
 
-          path = "data/cwa-E-A0015-001.json"
-
-          with open(path, "r", encoding="utf-8") as f:
+          with open(sys.argv[1], "r", encoding="utf-8") as f:
               payload = json.load(f)
 
           records = payload.get("records") or payload.get("result", {}).get("records")
-
           if not isinstance(records, dict) or not isinstance(records.get("Earthquake"), list):
-              raise SystemExit(
-                  "E-A0015-001 回傳格式錯誤：找不到 records.Earthquake"
-              )
+              raise SystemExit("E-A0015-001 回傳格式錯誤：找不到 records.Earthquake")
 
-          print(
-              "E-A0015-001 地震報告數：",
-              len(records["Earthquake"])
-          )
+          print("E-A0015-001 地震報告數：", len(records["Earthquake"]))
           PY
-
+            then
+              mv "$tmp_file" "data/cwa-E-A0015-001.json"
+              echo "E-A0015-001 更新成功。"
+            else
+              rm -f "$tmp_file"
+              echo "::warning::E-A0015-001 JSON 或資料結構驗證失敗，保留上次成功資料。"
+            fi
+          else
+            rm -f "$tmp_file"
+            echo "::warning::E-A0015-001 本次下載逾時或失敗，保留上次成功資料並繼續下一個資料集。"
+          fi
       - name: Fetch CWA local felt earthquake reports
-        timeout-minutes: 2
+        timeout-minutes: 1
         env:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
         run: |
           set -euo pipefail
+          mkdir -p data
 
-          curl --silent --show-error --fail --connect-timeout 5 --max-time 20 --retry 1 --retry-delay 2 --retry-max-time 25 \
+          if [[ -z "${CWA_API_KEY:-}" ]]; then
+            echo "::warning::找不到 CWA_API_KEY，跳過 E-A0016-001，保留既有資料。"
+            exit 0
+          fi
+
+          tmp_file="data/cwa-E-A0016-001.json.tmp"
+          rm -f "$tmp_file"
+
+          echo "開始下載 E-A0016-001..."
+          if curl --silent --show-error --fail --connect-timeout 5 --max-time 12 \
+            --retry 0 \
             -H "Accept: application/json" \
             "https://opendata.cwa.gov.tw/api/v1/rest/datastore/E-A0016-001?Authorization=${CWA_API_KEY}&format=JSON" \
-            -o data/cwa-E-A0016-001.json
-
-          python - <<'PY'
+            -o "$tmp_file"; then
+            if python - "$tmp_file" <<'PY'
           import json
+          import sys
 
-          path = "data/cwa-E-A0016-001.json"
-
-          with open(path, "r", encoding="utf-8") as f:
+          with open(sys.argv[1], "r", encoding="utf-8") as f:
               payload = json.load(f)
 
           records = payload.get("records") or payload.get("result", {}).get("records")
-
           if not isinstance(records, dict) or not isinstance(records.get("Earthquake"), list):
-              raise SystemExit(
-                  "E-A0016-001 回傳格式錯誤：找不到 records.Earthquake"
-              )
+              raise SystemExit("E-A0016-001 回傳格式錯誤：找不到 records.Earthquake")
 
-          print(
-              "E-A0016-001 地震報告數：",
-              len(records["Earthquake"])
-          )
+          print("E-A0016-001 地震報告數：", len(records["Earthquake"]))
           PY
-
+            then
+              mv "$tmp_file" "data/cwa-E-A0016-001.json"
+              echo "E-A0016-001 更新成功。"
+            else
+              rm -f "$tmp_file"
+              echo "::warning::E-A0016-001 JSON 或資料結構驗證失敗，保留上次成功資料。"
+            fi
+          else
+            rm -f "$tmp_file"
+            echo "::warning::E-A0016-001 本次下載逾時或失敗，保留上次成功資料並繼續下一個資料集。"
+          fi
       - name: Commit earthquake data
         run: |
           set -euo pipefail
