@@ -41,9 +41,9 @@ jobs:
           rm -f /tmp/cwa-downloaded-*
 
           datasets=(
+            O-A0003-001
             O-A0001-001
             O-A0002-001
-            O-A0003-001
             F-C0032-001
             F-D0047-089
             F-D0047-091
@@ -126,6 +126,22 @@ jobs:
             for pid in "${pids[@]}"; do
               wait "$pid" || true
             done
+
+            # 首批優先測試所在地 10 分鐘觀測資料；若兩筆都完全沒有成功，
+            # 判定 CWA API 當下不可用，立即停止，避免再對 16 個資料集連續逾時。
+            if (( i == 0 )); then
+              first_batch_success=0
+              for ((j=i; j<batch_end; j++)); do
+                dataset="${datasets[j]}"
+                if [[ -f "/tmp/cwa-downloaded-${dataset}" ]]; then
+                  first_batch_success=$((first_batch_success + 1))
+                fi
+              done
+              if (( first_batch_success == 0 )); then
+                echo "::error::CWA API 首批測試失敗（O-A0003-001、O-A0001-001 均未取得新資料）。已停止後續請求並保留所有舊資料；請檢查 CWA 會員使用統計、授權碼狀態及 API 服務狀態。"
+                exit 1
+              fi
+            fi
 
             for ((j=i; j<batch_end; j++)); do
               dataset="${datasets[j]}"
