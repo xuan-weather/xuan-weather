@@ -64,27 +64,22 @@ jobs:
             local dataset="$1"
             local tmp_file="data/cwa-${dataset}.json.tmp"
             local log_file="/tmp/cwa-${dataset}.log"
-            local cache_buster
             local url
 
-            cache_buster="$(date +%s%N)"
-            url="https://opendata.cwa.gov.tw/api/v1/rest/datastore/${dataset}?_=${cache_buster}"
+            url="https://opendata.cwa.gov.tw/api/v1/rest/datastore/${dataset}?Authorization=${CWA_API_KEY}&format=JSON"
             rm -f "$tmp_file" "$log_file"
 
             {
               echo "========================================"
               echo "正在取得 CWA：${dataset}"
               echo "========================================"
-              echo "開始下載 ${dataset}..."
+              echo "開始下載 ${dataset}（官方 URL Authorization + format=JSON）..."
               if curl --fail-with-body --silent --show-error \
                 --connect-timeout 8 \
                 --max-time 25 \
                 --http1.1 --ipv4 --location \
                 --write-out $'\nCURL_METRICS http_code=%{http_code} connect=%{time_connect}s tls=%{time_appconnect}s total=%{time_total}s bytes=%{size_download}\n' \
                 -H "Accept: application/json" \
-                -H "Authorization: ${CWA_API_KEY}" \
-                -H "Cache-Control: no-cache, no-store, max-age=0" \
-                -H "Pragma: no-cache" \
                 "$url" -o "$tmp_file"; then
                 if python - "$tmp_file" "$dataset" <<'PY'
           import json, sys
