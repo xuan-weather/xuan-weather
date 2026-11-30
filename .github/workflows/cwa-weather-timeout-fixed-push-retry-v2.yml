@@ -38,6 +38,7 @@ jobs:
           fi
 
           mkdir -p data
+          rm -f /tmp/cwa-downloaded-*
 
           datasets=(
             O-A0001-001
@@ -101,7 +102,8 @@ jobs:
           PY
                 then
                   mv "$tmp_file" "data/cwa-${dataset}.json"
-                  echo "${dataset} 下載與基本 JSON 驗證成功"
+                  touch "/tmp/cwa-downloaded-${dataset}"
+                  echo "${dataset} 下載與基本 JSON 驗證成功（本次確實取得新回應）"
                 else
                   rm -f "$tmp_file"
                   echo "::warning::${dataset} JSON 驗證失敗，保留上次成功資料。"
@@ -448,3 +450,62 @@ jobs:
 
           echo "重試 ${max_attempts} 次後仍無法推送，請檢查最新 GitHub Actions 日誌。"
           exit 1
+
+      - name: Verify Tainan local observation is freshly downloaded
+        if: always() && !cancelled()
+        run: |
+          set -euo pipefail
+          python <<'PY'
+          import json
+          from datetime import datetime, timezone, timedelta
+          from pathlib import Path
+
+          dataset = "O-A0003-001"
+          marker = Path("/tmp/cwa-downloaded-" + dataset)
+          path = Path("data/cwa-" + dataset + ".json")
+
+          if not marker.exists():
+              raise SystemExit(
+                  "天氣資料未更新：本次 O-A0003-001 API 下載失敗，"
+                  "目前網站只能沿用舊資料；因此將工作流程標記為失敗，避免假成功。"
+              )
+
+          if not path.exists():
+              raise SystemExit("找不到 O-A0003-001 JSON，無法確認所在地觀測資料。")
+
+          with path.open("r", encoding="utf-8") as f:
+              payload = json.load(f)
+
+          stations = payload.get("records", {}).get("Station", [])
+          target = next(
+              (s for s in stations if s.get("StationId") == "CAN040"),
+              None
+          )
+          if not target:
+              raise SystemExit("O-A0003-001 找不到臺南永康國一 N323K（CAN040）測站。")
+
+          raw = target.get("ObsTime", {}).get("DateTime")
+          if not raw:
+              raise SystemExit("CAN040 測站缺少 ObsTime.DateTime，無法確認資料新鮮度。")
+
+          observed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+          if observed.tzinfo is None:
+              observed = observed.replace(tzinfo=timezone(timedelta(hours=8)))
+
+          now = datetime.now(timezone.utc)
+          age_minutes = (now - observed.astimezone(timezone.utc)).total_seconds() / 60
+          taipei = observed.astimezone(timezone(timedelta(hours=8)))
+          print(f"臺南永康國一 N323K（CAN040）觀測時間：{taipei.isoformat()}")
+          print(f"資料年齡：{age_minutes:.1f} 分鐘")
+
+          if age_minutes > 45:
+              raise SystemExit(
+                  f"所在地測站資料已過舊（{age_minutes:.1f} 分鐘）；"
+                  "停止回報成功，請檢查 CWA API 回應與資料更新。"
+              )
+          if age_minutes < -10:
+              raise SystemExit("測站觀測時間超前目前時間超過 10 分鐘，拒絕發布。")
+
+          print("所在地測站資料已成功下載且時間新鮮。")
+          PY
+
