@@ -1,7 +1,10 @@
 name: CWA Weather Data
 
 on:
-  # 使用既有外部計時器觸發；保留手動執行，不再和外部計時器重複排程。
+  # 每 5 分鐘自動同步即時觀測與預報；錯開整點以降低 GitHub Actions 排程延遲。
+  # cron 使用 UTC；分鐘欄位不受時區影響。
+  schedule:
+    - cron: '2-59/5 * * * *'
   workflow_dispatch:
   repository_dispatch:
     types: [cwa-external-timer]
