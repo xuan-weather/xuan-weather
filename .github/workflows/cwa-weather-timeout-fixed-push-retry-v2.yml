@@ -12,12 +12,12 @@ permissions:
 # 避免同一工作流程重疊執行，降低舊資料覆蓋新資料或 git push 衝突
 concurrency:
   group: cwa-weather-data
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   fetch-cwa-data:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 7
 
     steps:
       - name: Checkout repository
@@ -26,7 +26,7 @@ jobs:
           fetch-depth: 1
 
       - name: Fetch all CWA datasets
-        timeout-minutes: 11
+        timeout-minutes: 6
         env:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
         run: |
@@ -58,52 +58,97 @@ jobs:
             E-A0016-001
           )
 
-          for dataset in "${datasets[@]}"; do
-            echo "========================================"
-            echo "正在取得 CWA：${dataset}"
-            echo "========================================"
+          # 下載採每批 4 筆並行，縮短總等待時間；單筆失敗不影響其他資料集。
+          download_one() {
+            local dataset="$1"
+            local tmp_file="data/cwa-${dataset}.json.tmp"
+            local log_file="/tmp/cwa-${dataset}.log"
+            local cache_buster
+            local url
 
-            # 每次請求加入唯一 cache-buster，避免高溫 CAP 被上游／代理快取成前一版。
             cache_buster="$(date +%s%N)"
             url="https://opendata.cwa.gov.tw/api/v1/rest/datastore/${dataset}?_=${cache_buster}"
+            rm -f "$tmp_file" "$log_file"
 
-            echo "開始下載 ${dataset}..."
-            # 每個資料集只請求一次，最多等待 20 秒；失敗保留舊檔並繼續下一筆。
-            # 先下載到暫存檔；只有成功才覆蓋正式 JSON，避免逾時留下半截檔案。
-            tmp_file="data/cwa-${dataset}.json.tmp"
-            rm -f "$tmp_file"
-
-            if curl --fail-with-body \
-              --silent \
-              --show-error \
-              --connect-timeout 8 \
-              --max-time 20 \
-              --http1.1 \
-              --ipv4 \
-              --location \
-              -H "Accept: application/json" \
-              -H "Authorization: ${CWA_API_KEY}" \
-              -H "Cache-Control: no-cache, no-store, max-age=0" \
-              -H "Pragma: no-cache" \
-              "${url}" \
-              -o "$tmp_file"; then
-              mv "$tmp_file" "data/cwa-${dataset}.json"
-              echo "${dataset} 下載完成"
-            else
-              rm -f "$tmp_file"
-              echo "::warning::${dataset} 本次下載失敗或逾時。"
-              if [[ -s "data/cwa-${dataset}.json" ]]; then
-                echo "保留上次成功的 ${dataset} 資料，不以空檔或不完整檔案覆蓋。"
-                continue
+            {
+              echo "========================================"
+              echo "正在取得 CWA：${dataset}"
+              echo "========================================"
+              echo "開始下載 ${dataset}..."
+              if curl --fail-with-body --silent --show-error \
+                --connect-timeout 5 \
+                --max-time 12 \
+                --http1.1 --ipv4 --location \
+                --write-out $'\\nCURL_METRICS http_code=%{http_code} connect=%{time_connect}s tls=%{time_appconnect}s total=%{time_total}s bytes=%{size_download}\\n' \
+                -H "Accept: application/json" \
+                -H "Authorization: ${CWA_API_KEY}" \
+                -H "Cache-Control: no-cache, no-store, max-age=0" \
+                -H "Pragma: no-cache" \
+                "$url" -o "$tmp_file"; then
+                if python - "$tmp_file" "$dataset" <<'PY'
+          import json, sys
+          path, dataset = sys.argv[1], sys.argv[2]
+          try:
+              with open(path, "r", encoding="utf-8") as f:
+                  payload = json.load(f)
+              if not isinstance(payload, dict):
+                  raise ValueError("JSON root is not an object")
+              if dataset != "W-C0033-005" and "records" not in payload:
+                  raise ValueError("missing records")
+          except Exception as exc:
+              print(f"{dataset} JSON 驗證失敗：{exc}", file=sys.stderr)
+              raise SystemExit(1)
+          PY
+                then
+                  mv "$tmp_file" "data/cwa-${dataset}.json"
+                  echo "${dataset} 下載與基本 JSON 驗證成功"
+                else
+                  rm -f "$tmp_file"
+                  echo "::warning::${dataset} JSON 驗證失敗，保留上次成功資料。"
+                fi
               else
-                echo "::warning::${dataset} 沒有可用的舊資料，後續必要資料驗證可能會中止流程。"
-                continue
+                rm -f "$tmp_file"
+                echo "::warning::${dataset} 本次下載失敗或逾時，保留上次成功資料。"
               fi
+            } >"$log_file" 2>&1
+            return 0
+          }
+
+          # 每批最多 4 個請求，等該批結束才啟動下一批，避免瞬間打滿 CWA API。
+          for ((i=0; i<${#datasets[@]}; i+=4)); do
+            pids=()
+            batch_end=$((i + 4))
+            (( batch_end > ${#datasets[@]} )) && batch_end=${#datasets[@]}
+
+            echo "開始 CWA 並行下載批次 $((i / 4 + 1))..."
+            for ((j=i; j<batch_end; j++)); do
+              download_one "${datasets[j]}" &
+              pids+=("$!")
+            done
+
+            for pid in "${pids[@]}"; do
+              wait "$pid" || true
+            done
+
+            for ((j=i; j<batch_end; j++)); do
+              dataset="${datasets[j]}"
+              cat "/tmp/cwa-${dataset}.log"
+              if [[ -s "data/cwa-${dataset}.json" ]]; then
+                echo "CWA ${dataset} 可用資料大小：$(wc -c < "data/cwa-${dataset}.json") bytes"
+              else
+                echo "::warning::${dataset} 目前沒有本機可用資料。"
+              fi
+            done
+          done
+
+          # 保留原本各資料集的完整欄位／ObsTime 驗證與 CAP 發布時間分析。
+          for dataset in "${datasets[@]}"; do
+            if [[ ! -s "data/cwa-${dataset}.json" ]]; then
+              echo "::warning::略過 ${dataset} 驗證：目前沒有可用 JSON。"
+              continue
             fi
 
-            echo "CWA ${dataset} 資料取得成功"
-            wc -c "data/cwa-${dataset}.json"
-
+            echo "驗證 CWA：${dataset}"
             python - "${dataset}" <<'PY'
           import json
           import sys
