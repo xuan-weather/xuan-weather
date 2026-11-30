@@ -15,6 +15,7 @@ concurrency:
 jobs:
   fetch-earthquake:
     runs-on: ubuntu-latest
+    timeout-minutes: 4
 
     steps:
       - name: Checkout repository
@@ -23,13 +24,14 @@ jobs:
           fetch-depth: 1
 
       - name: Fetch CWA significant felt earthquake reports
+        timeout-minutes: 2
         env:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
         run: |
           set -euo pipefail
           mkdir -p data
 
-          curl --silent --show-error --fail --retry 3 --retry-delay 2 \
+          curl --silent --show-error --fail --connect-timeout 5 --max-time 20 --retry 1 --retry-delay 2 --retry-max-time 25 \
             -H "Accept: application/json" \
             "https://opendata.cwa.gov.tw/api/v1/rest/datastore/E-A0015-001?Authorization=${CWA_API_KEY}&format=JSON" \
             -o data/cwa-E-A0015-001.json
@@ -56,12 +58,13 @@ jobs:
           PY
 
       - name: Fetch CWA local felt earthquake reports
+        timeout-minutes: 2
         env:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
         run: |
           set -euo pipefail
 
-          curl --silent --show-error --fail --retry 3 --retry-delay 2 \
+          curl --silent --show-error --fail --connect-timeout 5 --max-time 20 --retry 1 --retry-delay 2 --retry-max-time 25 \
             -H "Accept: application/json" \
             "https://opendata.cwa.gov.tw/api/v1/rest/datastore/E-A0016-001?Authorization=${CWA_API_KEY}&format=JSON" \
             -o data/cwa-E-A0016-001.json
