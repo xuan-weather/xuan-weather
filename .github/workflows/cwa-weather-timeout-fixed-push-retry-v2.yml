@@ -140,10 +140,23 @@ jobs:
                   payload = json.load(f)
               if not isinstance(payload, dict):
                   raise ValueError("JSON root is not an object")
-              if dataset != "W-C0033-005" and "records" not in payload:
-                  raise ValueError("missing records")
+              # File API JSON is wrapped in cwaopendata.dataset; REST API JSON uses records.
+              # Normalize to the existing website schema without discarding the original envelope.
+              if "records" not in payload and isinstance(payload.get("cwaopendata"), dict):
+                  dataset_block = payload["cwaopendata"].get("dataset")
+                  if isinstance(dataset_block, dict):
+                      payload["records"] = dataset_block
+                      with open(path, "w", encoding="utf-8") as f:
+                          json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+              if dataset != "W-C0033-005" and not isinstance(payload.get("records"), dict):
+                  raise ValueError(
+                      "missing records and cwaopendata.dataset; top-level keys="
+                      + ",".join(map(str, payload.keys()))
+                  )
+              if dataset != "W-C0033-005" and not payload.get("records"):
+                  raise ValueError("records is empty")
           except Exception as exc:
-              print(f"{dataset} JSON 驗證失敗：{exc}", file=sys.stderr)
+              print(f"{dataset} JSON 驗證／正規化失敗：{exc}", file=sys.stderr)
               raise SystemExit(1)
           PY
               then
