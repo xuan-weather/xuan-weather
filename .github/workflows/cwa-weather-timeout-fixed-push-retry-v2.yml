@@ -60,28 +60,77 @@ jobs:
           )
 
           # CWA 近期多筆請求出現 TLS 成功但 0 bytes 回應；降至每批 2 筆，避免併發壓力。
+          # 使用官方「檔案下載 API」：與資料擷取 API 分開計算每日流量。
+          # 同時保存 ETag，資料未更新時以 If-None-Match 取得 304，避免重複下載。
+          mkdir -p data/cwa-etags
           download_one() {
             local dataset="$1"
             local tmp_file="data/cwa-${dataset}.json.tmp"
             local log_file="/tmp/cwa-${dataset}.log"
+            local headers_file="/tmp/cwa-${dataset}.headers"
+            local etag_file="data/cwa-etags/${dataset}.etag"
             local url
+            local response_info
+            local http_code
+            local elapsed
+            local bytes
+            local etag
 
-            url="https://opendata.cwa.gov.tw/api/v1/rest/datastore/${dataset}?Authorization=${CWA_API_KEY}&format=JSON"
-            rm -f "$tmp_file" "$log_file"
+            url="https://opendata.cwa.gov.tw/fileapi/v1/opendataapi/${dataset}?Authorization=${CWA_API_KEY}&format=JSON"
+            rm -f "$tmp_file" "$log_file" "$headers_file"
 
             {
               echo "========================================"
               echo "正在取得 CWA：${dataset}"
               echo "========================================"
-              echo "開始下載 ${dataset}（官方 URL Authorization + format=JSON）..."
-              if curl --fail-with-body --silent --show-error \
-                --connect-timeout 8 \
-                --max-time 25 \
-                --http1.1 --ipv4 --location \
-                --write-out $'\nCURL_METRICS http_code=%{http_code} connect=%{time_connect}s tls=%{time_appconnect}s total=%{time_total}s bytes=%{size_download}\n' \
-                -H "Accept: application/json" \
-                "$url" -o "$tmp_file"; then
-                if python - "$tmp_file" "$dataset" <<'PY'
+              echo "使用官方檔案下載 API（獨立流量額度）..."
+              curl_args=(
+                --fail-with-body --silent --show-error
+                --connect-timeout 8 --max-time 25
+                --http1.1 --ipv4 --location
+                -H "Accept: application/json"
+                -D "$headers_file"
+                -o "$tmp_file"
+                -w "%{http_code}|%{time_total}|%{size_download}"
+              )
+
+              if [[ -s "$etag_file" ]]; then
+                etag="$(cat "$etag_file")"
+                if [[ -n "$etag" ]]; then
+                  curl_args+=(-H "If-None-Match: $etag")
+                  echo "已附加 If-None-Match，檢查資料是否更新..."
+                fi
+              fi
+
+              if response_info="$(curl "${curl_args[@]}" "$url" 2>>"$log_file")"; then
+                IFS='|' read -r http_code elapsed bytes <<< "$response_info"
+                echo "CURL_METRICS http_code=${http_code} total=${elapsed}s bytes=${bytes}"
+              else
+                curl_status=$?
+                echo "::warning::${dataset} 檔案下載 API 請求失敗（curl exit ${curl_status}），保留上次成功資料。"
+                cat "$log_file" >&2 || true
+                rm -f "$tmp_file"
+                return 0
+              fi
+
+              if [[ "$http_code" == "304" ]]; then
+                rm -f "$tmp_file"
+                if [[ -s "data/cwa-${dataset}.json" ]] && python -m json.tool "data/cwa-${dataset}.json" >/dev/null 2>&1; then
+                  touch "/tmp/cwa-downloaded-${dataset}"
+                  echo "${dataset} HTTP 304：官方資料未變更，沿用已驗證快取，不重複消耗下載流量。"
+                else
+                  echo "::warning::${dataset} 回傳 304，但本機沒有可用快取；下次排程需重新下載。"
+                fi
+                return 0
+              fi
+
+              if [[ "$http_code" != "200" ]]; then
+                echo "::warning::${dataset} 檔案下載 API 回傳 HTTP ${http_code}，保留上次成功資料。"
+                rm -f "$tmp_file"
+                return 0
+              fi
+
+              if python - "$tmp_file" "$dataset" <<'PY'
           import json, sys
           path, dataset = sys.argv[1], sys.argv[2]
           try:
@@ -95,17 +144,28 @@ jobs:
               print(f"{dataset} JSON 驗證失敗：{exc}", file=sys.stderr)
               raise SystemExit(1)
           PY
-                then
-                  mv "$tmp_file" "data/cwa-${dataset}.json"
-                  touch "/tmp/cwa-downloaded-${dataset}"
-                  echo "${dataset} 下載與基本 JSON 驗證成功（本次確實取得新回應）"
-                else
-                  rm -f "$tmp_file"
-                  echo "::warning::${dataset} JSON 驗證失敗，保留上次成功資料。"
-                fi
+              then
+                mv "$tmp_file" "data/cwa-${dataset}.json"
+                # 取最後一段 HTTP response 的 ETag（可能經過重新導向）。
+                python - "$headers_file" "$etag_file" <<'PY'
+          import sys
+          from pathlib import Path
+          headers_path, etag_path = map(Path, sys.argv[1:])
+          etags = []
+          if headers_path.exists():
+              for line in headers_path.read_text(errors="replace").splitlines():
+                  if line.lower().startswith("etag:"):
+                      etags.append(line.split(":", 1)[1].strip())
+          if etags and etags[-1]:
+              etag_path.write_text(etags[-1], encoding="utf-8")
+          else:
+              etag_path.unlink(missing_ok=True)
+          PY
+                touch "/tmp/cwa-downloaded-${dataset}"
+                echo "${dataset} 檔案下載 API 取得新資料並通過 JSON 驗證。"
               else
                 rm -f "$tmp_file"
-                echo "::warning::${dataset} 本次下載失敗或逾時，保留上次成功資料。"
+                echo "::warning::${dataset} JSON 驗證失敗，保留上次成功資料。"
               fi
             } >"$log_file" 2>&1
             return 0
@@ -402,7 +462,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add data/cwa-*.json
+          git add data/cwa-*.json data/cwa-etags/
 
           if git diff --cached --quiet; then
             echo "資料沒有變化，不需要提交"
