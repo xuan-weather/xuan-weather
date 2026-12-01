@@ -17145,6 +17145,24 @@ function japanAmedasMapTempColor(v){
         // 氣溫測站有效性檢查：排除缺值、儀器故障及儀器調校狀態。
         // CWA 常見缺值代碼 X、-99、-98 不可視為有效氣溫；
         // 同時檢查可能出現於測站／氣象要素狀態欄位的故障與調校文字。
+        // 明確的儀器故障／調校狀態不可使用整點資料覆蓋，避免把故障站誤標為正常。
+        function hasExplicitTemperatureInstrumentFault(station) {
+            const we = station?.WeatherElement || {};
+            const statusValues = [
+                we.AirTemperatureStatus, we.TemperatureStatus, we.TempStatus,
+                we.AirTemperatureQuality, we.TemperatureQuality, we.QualityControl,
+                station?.AirTemperatureStatus, station?.TemperatureStatus,
+                station?.TempStatus, station?.InstrumentStatus,
+                station?.StationStatus, station?.StationStatusDescription,
+                we.Weather, we.WeatherDescription, we.Status
+            ];
+            return statusValues.some(value => {
+                if (value === undefined || value === null) return false;
+                const text = String(value).trim();
+                return /儀器.{0,6}(?:故障|調校|校正)|故障|調校|校正中|維護中|fault|calibrat/i.test(text);
+            });
+        }
+
         function hasInvalidTemperatureObservation(station, parsedData) {
             if (!Number.isFinite(Number(parsedData?.temp))) return true;
 
@@ -32520,16 +32538,32 @@ const popVal = getPopForStation(county, town);
                 const lat = parseFloat(station.GeoInfo?.Coordinates?.[1]?.StationLatitude || station.Latitude);
                 const lon = parseFloat(station.GeoInfo?.Coordinates?.[1]?.StationLongitude || station.Longitude);
                 if (!isNaN(lat) && !isNaN(lon)) {
-                    const data = parseStationElement(station);
+                    let displayStation = station;
+                    let data = parseStationElement(station);
                     const stationIdForRange = String(station?.StationId ?? '').trim();
                     const dailyExtremeStation = dailyExtremeStationById.get(stationIdForRange) || station;
                     const dailyTemperatureRange = currentMapMode === 'tempRange'
                         ? getCwaTodayTemperatureRange(dailyExtremeStation) : NaN;
                     if (currentMapMode === 'tempRange' && !Number.isFinite(dailyTemperatureRange)) return;
 
-                    // 氣溫地圖只顯示有有效氣溫、且儀器狀態正常的測站。
-                    // 缺值、儀器故障及儀器調校站不繪製灰色圓點；其他圖層不受影響。
-                    if (currentMapMode === 'temp' && hasInvalidTemperatureObservation(station, data)) return;
+                    // 氣溫地圖優先使用 O-A0003 最新 10 分鐘資料。
+                    // 若即時批次暫時缺值，使用同 StationId 的 O-A0001 最近一次有效整點氣溫備援，
+                    // 避免切入地圖時圓點短暫消失；明確故障／調校站仍不繪製。
+                    if (currentMapMode === 'temp' && hasInvalidTemperatureObservation(displayStation, data)) {
+                        const fallbackStation = dailyExtremeStationById.get(stationIdForRange);
+                        const fallbackData = fallbackStation && fallbackStation !== station
+                            ? parseStationElement(fallbackStation) : null;
+                        if (
+                            !hasExplicitTemperatureInstrumentFault(station) &&
+                            fallbackData &&
+                            !hasInvalidTemperatureObservation(fallbackStation, fallbackData)
+                        ) {
+                            displayStation = fallbackStation;
+                            data = fallbackData;
+                        } else {
+                            return;
+                        }
+                    }
                     const apparentTemperature = currentMapMode === 'apparent'
                         ? calculateObservedApparentTemperature(station, data) : NaN;
                     if (currentMapMode === 'apparent' && !Number.isFinite(apparentTemperature)) return;
@@ -32671,9 +32705,9 @@ const popVal = getPopForStation(county, town);
                     const popForStation = getPopForStation(county, town);
                     
                     // 測站彈窗資料更新狀態：使用該測站自己的 ObsTime，不使用網頁載入時間。
-                    const popupObsRaw = station?.ObsTime?.DateTime || station?.ObsTime ||
-                        station?.ObservationTime?.DateTime || station?.ObservationTime ||
-                        station?.DataTime || '';
+                    const popupObsRaw = displayStation?.ObsTime?.DateTime || displayStation?.ObsTime ||
+                        displayStation?.ObservationTime?.DateTime || displayStation?.ObservationTime ||
+                        displayStation?.DataTime || '';
                     const popupObsDate = popupObsRaw ? new Date(popupObsRaw) : null;
                     const popupObsValid = popupObsDate && Number.isFinite(popupObsDate.getTime());
                     const popupObsTimeText = popupObsValid
@@ -32695,7 +32729,7 @@ const popVal = getPopForStation(county, town);
                                 <div class="station-popup-pin">📍</div>
                                 <div class="station-popup-title">
                                     <div class="station-popup-name-row">
-                                        <h4>${escapeQuickRankingText(station.StationName || '氣象測站')}</h4>
+                                        <h4>${escapeQuickRankingText(displayStation.StationName || '氣象測站')}</h4>
                                         <div class="station-popup-update-status ${popupObsStatus.cls}" title="依此測站官方觀測時間判斷">
                                             <span class="station-popup-update-dot"></span>
                                             <span class="station-popup-update-time">${popupObsTimeText}</span>
@@ -32708,7 +32742,7 @@ const popVal = getPopForStation(county, town);
                                 <div><div class="station-popup-hero-label">🌡️ 目前氣溫</div><div class="station-popup-temp">${!isNaN(data.temp) ? data.temp.toFixed(1) : '--'}<small> °C</small></div></div>
                                 <div class="station-popup-weather"><strong>${escapeQuickRankingText(wxInfo.text || '--')}</strong><span>目前天氣</span></div>
                             </div>
-                            ${buildStationPopupSlides(station, data, county, town, wxInfo, popForStation, mapRain, mapRain2d, mapRain3d, lat, lon)}
+                            ${buildStationPopupSlides(displayStation, data, county, town, wxInfo, popForStation, mapRain, mapRain2d, mapRain3d, lat, lon)}
 
                     `, { className: 'xuan-station-leaflet-popup', maxWidth: 350, autoPan: true });
                     currentMarkersLayer.addLayer(marker);
