@@ -851,6 +851,78 @@ jobs:
           print("七日測站氣溫極值摘要：", len(result["stations"]), "站")
           PY
 
+      - name: Build compact 24-hour 10-minute temperature map history
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+
+          source = Path("data/history/cwa-o-a0003-001-history.json")
+          output = Path("data/history/temperature-map-10min.json")
+          if not source.exists():
+              raise SystemExit("找不到 CWA 七日測站歷史，無法建立氣溫地圖回放資料。")
+          payload = json.loads(source.read_text(encoding="utf-8"))
+          stations = payload.get("stations")
+          if not isinstance(stations, dict):
+              raise SystemExit("CWA 七日測站歷史格式錯誤。")
+
+          now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+          cutoff_ms = now_ms - 24 * 60 * 60 * 1000
+          slots = {}
+          station_ids = set()
+
+          for station_id, points in stations.items():
+              if not isinstance(points, list):
+                  continue
+              sid = str(station_id).strip()
+              if not sid:
+                  continue
+              for point in points:
+                  if not isinstance(point, dict):
+                      continue
+                  try:
+                      ts = int(point.get("ts"))
+                      temp = float(point.get("temp"))
+                  except (TypeError, ValueError):
+                      continue
+                  if ts < cutoff_ms or ts > now_ms + 5 * 60 * 1000:
+                      continue
+                  if temp == 0 or temp < -50 or temp > 60:
+                      continue
+                  # CWA 10 分鐘觀測可能因測站傳輸時間略有差異，歸入最近的10分鐘時間格。
+                  bucket = ((ts + 5 * 60 * 1000) // (10 * 60 * 1000)) * (10 * 60 * 1000)
+                  if bucket < cutoff_ms - 5 * 60 * 1000 or bucket > now_ms + 5 * 60 * 1000:
+                      continue
+                  slots.setdefault(bucket, {})[sid] = round(temp, 1)
+                  station_ids.add(sid)
+
+          ordered_ids = sorted(station_ids)
+          ordered_slots = sorted(slots.items())
+          if not ordered_slots or not ordered_ids:
+              raise SystemExit("過去24小時沒有有效的 CWA 10 分鐘氣溫紀錄，拒絕覆寫歷史回放資料。")
+
+          result = {
+              "generatedAt": datetime.now(timezone.utc).isoformat(),
+              "periodHours": 24,
+              "intervalMinutes": 10,
+              "stationIds": ordered_ids,
+              "times": [
+                  {
+                      "ts": ts,
+                      "values": [values.get(sid) for sid in ordered_ids]
+                  }
+                  for ts, values in ordered_slots
+              ]
+          }
+          output.parent.mkdir(parents=True, exist_ok=True)
+          output.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+          print("氣溫歷史回放時間筆數：", len(ordered_slots))
+          print("氣溫歷史回放測站數：", len(ordered_ids))
+          print("氣溫歷史回放 JSON 大小：", output.stat().st_size, "bytes")
+          PY
+
       - name: Commit history
         run: |
           set -e
@@ -861,7 +933,7 @@ jobs:
           # 本工作流只提交歷史資料；即時 CWA JSON 由 CWA Weather Data 工作流發布。
           git restore -- data/cwa-O-A0001-001.json data/cwa-O-A0002-001.json data/cwa-O-A0003-001.json data/cwa-W-C0033-002.json
 
-          git add data/history/cwa-o-a0003-001-history.json data/history/station-temperature-extremes.json
+          git add data/history/cwa-o-a0003-001-history.json data/history/station-temperature-extremes.json data/history/temperature-map-10min.json
 
           if git diff --cached --quiet; then
             echo "歷史資料沒有變化，不需要提交"
