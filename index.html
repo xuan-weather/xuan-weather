@@ -28677,28 +28677,37 @@ const popVal = getPopForStation(county, town);
                     pane.style.pointerEvents='none';
                     mainMapGeographicLabels=L.layerGroup();
                     const labels=[
+                        // 海域名稱維持原本位置與樣式，不隨本次國家標籤調整。
                         {lat:24.45,lon:119.05,text:'臺灣海峽',kind:'sea'},
                         {lat:27.65,lon:123.05,text:'東海',kind:'sea'},
                         {lat:19.35,lon:116.55,text:'南海',kind:'sea'},
                         {lat:22.15,lon:126.35,text:'菲律賓海',kind:'sea'},
                         {lat:25.20,lon:130.15,text:'太平洋',kind:'sea'},
-                        {lat:28.15,lon:119.05,text:'中國大陸',kind:'country'},
-                        {lat:36.25,lon:127.75,text:'南韓',kind:'country'},
-                        {lat:39.15,lon:127.25,text:'北韓',kind:'country'},
-                        {lat:35.10,lon:137.05,text:'日本',kind:'country'},
-                        {lat:17.35,lon:122.15,text:'菲律賓',kind:'country'}
+                        {lat:21.55,lon:121.05,text:'巴士海峽',kind:'sea'},
+                        // 國家名稱改以固定尺寸、中心錨點定位，縮放時不再產生左上角偏移。
+                        {lat:30.15,lon:116.65,text:'中國大陸',kind:'country'},
+                        {lat:36.35,lon:127.85,text:'南韓',kind:'country'},
+                        {lat:40.05,lon:127.15,text:'北韓',kind:'country'},
+                        {lat:36.45,lon:137.15,text:'日本',kind:'country'},
+                        {lat:13.45,lon:122.75,text:'菲律賓',kind:'country'}
                     ];
                     labels.forEach(item=>{
                         const isSea=item.kind==='sea';
                         const color=isSea?'#66869F':'#526477';
                         const weight=isSea?'500':'750';
                         const fontStyle=isSea?'italic':'normal';
-                        const html='<span style="display:inline-block;white-space:nowrap;padding:2px 5px;border-radius:5px;font-size:12px;font-weight:'+weight+';font-style:'+fontStyle+';letter-spacing:1px;color:'+color+';background:rgba(255,255,255,.58);text-shadow:0 1px 2px rgba(255,255,255,.95);">'+item.text+'</span>';
+                        const width=isSea?112:120;
+                        const html='<div style="width:'+width+'px;height:24px;display:flex;align-items:center;justify-content:center;white-space:nowrap;box-sizing:border-box;padding:2px 5px;border-radius:5px;font-size:12px;font-weight:'+weight+';font-style:'+fontStyle+';letter-spacing:1px;color:'+color+';background:rgba(255,255,255,.58);text-shadow:0 1px 2px rgba(255,255,255,.95);">'+item.text+'</div>';
                         L.marker([item.lat,item.lon],{
                             pane:'mainMapGeographicLabelsPane',
                             interactive:false,
                             keyboard:false,
-                            icon:L.divIcon({className:'xuan-main-geographic-label',html,iconSize:null,iconAnchor:[0,0]})
+                            icon:L.divIcon({
+                                className:'xuan-main-geographic-label',
+                                html,
+                                iconSize:[width,24],
+                                iconAnchor:[width/2,12]
+                            })
                         }).addTo(mainMapGeographicLabels);
                     });
                 }
