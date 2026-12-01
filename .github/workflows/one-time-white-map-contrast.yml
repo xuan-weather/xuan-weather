@@ -1,0 +1,62 @@
+name: One-time white map contrast refinement
+on:
+  push:
+    paths:
+      - '.github/workflows/one-time-white-map-contrast.yml'
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Update white-map station labels and global borders only
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('index.html')
+          s = p.read_text(encoding='utf-8')
+
+          old_world = """                                color:isTaiwan?'transparent':(isSatellite?'#ffffff':'#b8c6d1'),
+                                          weight:isTaiwan?0:(isSatellite?1.6:1.05),"""
+          new_world = """                                color:isTaiwan?'transparent':(isSatellite?'#ffffff':(mainMapCurrentStyle==='white'?'#334155':'#b8c6d1')),
+                                          weight:isTaiwan?0:(mainMapCurrentStyle==='white'?1.8:(isSatellite?1.6:1.05)),"""
+
+          old_marker = """                    const markerShadow = '0 0 6px rgba(0,0,0,0.4)';
+                              let iconHtml = `<div style="background-color: ${color}; width: ${markerSize}px; height: ${markerSize}px; border-radius: 50%; border: ${markerBorder}px solid white; box-shadow: ${markerShadow}; display: flex; align-items: center; justify-content: center; position: relative; box-sizing: border-box;">`;
+                              if (showLabel) {
+                                  iconHtml += `<div style="position: absolute; top: ${markerSize + 2}px; white-space: nowrap; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.8); background: transparent; border: none; padding: 0;">${displayVal}</div>`;
+                              }"""
+          new_marker = """                    const markerShadow = '0 0 6px rgba(0,0,0,0.4)';
+                              const mapValueTextColor = mainMapCurrentStyle === 'white' ? '#263445' : '#fff';
+                              const mapValueTextShadow = mainMapCurrentStyle === 'white'
+                                  ? '0 1px 1px rgba(255,255,255,0.95)'
+                                  : '1px 1px 2px rgba(0,0,0,0.8)';
+                              let iconHtml = `<div style="background-color: ${color}; width: ${markerSize}px; height: ${markerSize}px; border-radius: 50%; border: ${markerBorder}px solid white; box-shadow: ${markerShadow}; display: flex; align-items: center; justify-content: center; position: relative; box-sizing: border-box;">`;
+                              if (showLabel) {
+                                  iconHtml += `<div style="position: absolute; top: ${markerSize + 2}px; white-space: nowrap; font-size: 11px; font-weight: 700; color: ${mapValueTextColor}; text-shadow: ${mapValueTextShadow}; background: transparent; border: none; padding: 0;">${displayVal}</div>`;
+                              }"""
+
+          if s.count(old_world) != 1:
+              raise SystemExit(f'Expected one global boundary style block, found {s.count(old_world)}')
+          if s.count(old_marker) != 1:
+              raise SystemExit(f'Expected one main station marker label block, found {s.count(old_marker)}')
+
+          s = s.replace(old_world, new_world, 1)
+          s = s.replace(old_marker, new_marker, 1)
+          p.write_text(s, encoding='utf-8')
+          print('Updated white-map labels to #263445 and global borders to #334155 / 1.8px.')
+          PY
+      - name: Commit and push targeted update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/one-time-white-map-contrast.yml
+          git add index.html
+          git commit -m "Improve white map station labels and global borders"
+          git push origin HEAD:main
