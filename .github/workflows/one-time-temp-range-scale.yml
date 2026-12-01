@@ -1,0 +1,73 @@
+name: One-time temperature range scale update
+on:
+  push:
+    paths:
+      - '.github/workflows/one-time-temp-range-scale.yml'
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Update only the daily temperature-range legend and marker colors
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('index.html')
+          s = p.read_text(encoding='utf-8')
+          old_fn = """        function getDailyTemperatureRangeColor(value) {
+                      const n = Number(value);
+                      if (!Number.isFinite(n) || n < 0) return '#94a3b8';
+                      if (n >= 12) return '#dc2626';
+                      if (n >= 10) return '#f97316';
+                      if (n >= 8) return '#eab308';
+                      if (n >= 6) return '#84cc16';
+                      if (n >= 4) return '#22c55e';
+                      if (n >= 2) return '#06b6d4';
+                      return '#2563eb';
+                  }"""
+          new_fn = """        function getDailyTemperatureRangeColor(value) {
+                      const n = Number(value);
+                      if (!Number.isFinite(n) || n < 0) return '#94a3b8';
+                      if (n >= 20) return '#991b1b';
+                      if (n >= 18) return '#ef4444';
+                      if (n >= 16) return '#f97316';
+                      if (n >= 14) return '#f59e0b';
+                      if (n >= 12) return '#eab308';
+                      if (n >= 10) return '#84cc16';
+                      if (n >= 8) return '#22c55e';
+                      if (n >= 6) return '#14b8a6';
+                      if (n >= 4) return '#06b6d4';
+                      if (n >= 2) return '#0ea5e9';
+                      return '#2563eb';
+                  }"""
+          old_legend = """                } else if (currentMapMode === 'tempRange') {
+                              titleEl.innerText = '日溫差';
+                              colorBarEl.style.background = 'linear-gradient(to top, #2563eb 0%, #06b6d4 16.6%, #22c55e 33.3%, #84cc16 50%, #eab308 66.6%, #f97316 83.3%, #dc2626 100%)';
+                              labelsListEl.innerHTML = '<span>12+</span><span>10</span><span>8</span><span>6</span><span>4</span><span>2</span><span>0</span>';"""
+          new_legend = """                } else if (currentMapMode === 'tempRange') {
+                              titleEl.innerText = '日溫差（°C）';
+                              colorBarEl.style.background = 'linear-gradient(to top, #2563eb 0%, #0ea5e9 10%, #06b6d4 20%, #14b8a6 30%, #22c55e 40%, #84cc16 50%, #eab308 60%, #f59e0b 70%, #f97316 80%, #ef4444 90%, #991b1b 100%)';
+                              labelsListEl.innerHTML = '<span>20+</span><span>18</span><span>16</span><span>14</span><span>12</span><span>10</span><span>8</span><span>6</span><span>4</span><span>2</span><span>0</span>';"""
+          if s.count(old_fn) != 1:
+              raise SystemExit(f'Expected one temperature color function, found {s.count(old_fn)}')
+          if s.count(old_legend) != 1:
+              raise SystemExit(f'Expected one temperature legend block, found {s.count(old_legend)}')
+          s = s.replace(old_fn, new_fn, 1).replace(old_legend, new_legend, 1)
+          p.write_text(s, encoding='utf-8')
+          print('Updated temperature range scale to 0–20°C.')
+          PY
+      - name: Commit and push the targeted change; remove one-time workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/one-time-temp-range-scale.yml
+          git add index.html
+          git commit -m "Expand daily temperature range scale to 20C"
+          git push origin HEAD:main
