@@ -28691,10 +28691,13 @@ const popVal = getPopForStation(county, town);
                             const codes=[props.ISO_A3,props.ADM0_A3,props.SOV_A3];
                             const isTaiwan=names.some(value=>/taiwan|台灣|臺灣/i.test(String(value||''))) ||
                                 codes.some(value=>String(value||'').toUpperCase()==='TWN');
+                            const isSatellite=mainMapCurrentStyle==='satellite';
                             return {
-                                color:isTaiwan?'transparent':'#b8c6d1',
-                                weight:isTaiwan?0:1.05,
-                                opacity:isTaiwan?0:.95,
+                                // 衛星底圖的全球國界改用純白線，與台灣縣市外框一致；
+                                // 其他底圖維持原本低對比灰線。
+                                color:isTaiwan?'transparent':(isSatellite?'#ffffff':'#b8c6d1'),
+                                weight:isTaiwan?0:(isSatellite?1.6:1.05),
+                                opacity:isTaiwan?0:.98,
                                 fillColor:'#ffffff',
                                 // 台灣本島改由縣市 GeoJSON 同源填色；避免 Natural Earth 簡化輪廓與行政區線錯位。
                                 fillOpacity:isTaiwan?0:1
