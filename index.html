@@ -9638,6 +9638,13 @@ html[data-theme="dark"] .xuan-popup-v2 .station-popup-slide-title{color:#f8fafc!
                                 <span id="rainfallTop10ToggleState" class="wind-flow-path-toggle-state">隱藏</span>
                             </button>
                         </div>
+                        <div id="todayHighTempTop10ToggleRow" class="wind-flow-path-toggle-row" style="display:none;margin-top:10px;border-color:rgba(249,115,22,.30);background:rgba(249,115,22,.08);">
+                            <span class="wind-flow-path-toggle-label">🥵 今日高溫前 10 名引線標示</span>
+                            <button type="button" id="todayHighTempTop10Toggle" class="wind-flow-path-toggle" aria-label="顯示或隱藏今日高溫前 10 名引線標示" aria-pressed="false" onclick="toggleTodayHighTempTop10Callouts()">
+                                <span class="wind-flow-path-toggle-track" aria-hidden="true"><span class="wind-flow-path-toggle-knob"></span></span>
+                                <span id="todayHighTempTop10ToggleState" class="wind-flow-path-toggle-state">隱藏</span>
+                            </button>
+                        </div>
                         <div id="lowlandLowTempTop10ToggleRow" class="wind-flow-path-toggle-row" style="display:none;margin-top:10px;border-color:rgba(59,130,246,.28);background:rgba(59,130,246,.07);">
                             <span class="wind-flow-path-toggle-label">目前平地低溫前 10 名引線標示</span>
                             <button type="button" id="lowlandLowTempTop10Toggle" class="wind-flow-path-toggle" aria-label="顯示或隱藏目前平地低溫前 10 名引線標示" aria-pressed="false" onclick="toggleLowlandLowTempTop10Callouts()">
@@ -9645,11 +9652,25 @@ html[data-theme="dark"] .xuan-popup-v2 .station-popup-slide-title{color:#f8fafc!
                                 <span id="lowlandLowTempTop10ToggleState" class="wind-flow-path-toggle-state">隱藏</span>
                             </button>
                         </div>
+                        <div id="todayLowlandLowTempTop10ToggleRow" class="wind-flow-path-toggle-row" style="display:none;margin-top:10px;border-color:rgba(59,130,246,.30);background:rgba(59,130,246,.08);">
+                            <span class="wind-flow-path-toggle-label">🥶 今日平地低溫前 10 名引線標示</span>
+                            <button type="button" id="todayLowlandLowTempTop10Toggle" class="wind-flow-path-toggle" aria-label="顯示或隱藏今日平地低溫前 10 名引線標示" aria-pressed="false" onclick="toggleTodayLowlandLowTempTop10Callouts()">
+                                <span class="wind-flow-path-toggle-track" aria-hidden="true"><span class="wind-flow-path-toggle-knob"></span></span>
+                                <span id="todayLowlandLowTempTop10ToggleState" class="wind-flow-path-toggle-state">隱藏</span>
+                            </button>
+                        </div>
                         <div id="mountainLowTempTop10ToggleRow" class="wind-flow-path-toggle-row" style="display:none;margin-top:10px;border-color:rgba(16,185,129,.30);background:rgba(16,185,129,.08);">
                             <span class="wind-flow-path-toggle-label">⛰️ 目前山區低溫前 10 名引線標示</span>
                             <button type="button" id="mountainLowTempTop10Toggle" class="wind-flow-path-toggle" aria-label="顯示或隱藏目前山區低溫前 10 名引線標示" aria-pressed="false" onclick="toggleMountainLowTempTop10Callouts()">
                                 <span class="wind-flow-path-toggle-track" aria-hidden="true"><span class="wind-flow-path-toggle-knob"></span></span>
                                 <span id="mountainLowTempTop10ToggleState" class="wind-flow-path-toggle-state">隱藏</span>
+                            </button>
+                        </div>
+                        <div id="todayMountainLowTempTop10ToggleRow" class="wind-flow-path-toggle-row" style="display:none;margin-top:10px;border-color:rgba(16,185,129,.32);background:rgba(16,185,129,.09);">
+                            <span class="wind-flow-path-toggle-label">⛰️ 今日山區低溫前 10 名引線標示</span>
+                            <button type="button" id="todayMountainLowTempTop10Toggle" class="wind-flow-path-toggle" aria-label="顯示或隱藏今日山區低溫前 10 名引線標示" aria-pressed="false" onclick="toggleTodayMountainLowTempTop10Callouts()">
+                                <span class="wind-flow-path-toggle-track" aria-hidden="true"><span class="wind-flow-path-toggle-knob"></span></span>
+                                <span id="todayMountainLowTempTop10ToggleState" class="wind-flow-path-toggle-state">隱藏</span>
                             </button>
                         </div>
                         <div id="countyRepresentativeToggleRow" class="wind-flow-path-toggle-row" style="display:none;margin-top:10px;border-color:rgba(14,165,233,.28);background:rgba(14,165,233,.07);">
@@ -30436,6 +30457,7 @@ const popVal = getPopForStation(county, town);
             rainfallTop10CalloutLayer.clearLayers();
             updateLowlandLowTempTop10Callouts();
             updateMountainLowTempTop10Callouts();
+            updateTodayTemperatureExtremeTop10Callouts();
             if (!supportedMode || !rainfallTop10CalloutsEnabled) return;
 
             const unique = new Map();
@@ -30647,6 +30669,162 @@ const popVal = getPopForStation(county, town);
                     icon:L.divIcon({className:'rain-top10-callout-icon',html,iconSize:[1,1],iconAnchor:[0,0]})
                 }).addTo(mountainLowTempTop10CalloutLayer);
             });
+        }
+
+        // 今日官方高低溫 TOP 10：獨立開關與圖層，不影響即時氣溫和平地／山區目前低溫排行。
+        let todayHighTempTop10CalloutLayer = null;
+        let todayLowlandLowTempTop10CalloutLayer = null;
+        let todayMountainLowTempTop10CalloutLayer = null;
+        let todayHighTempTop10CalloutsEnabled = false;
+        let todayLowlandLowTempTop10CalloutsEnabled = false;
+        let todayMountainLowTempTop10CalloutsEnabled = false;
+
+        function toggleTodayHighTempTop10Callouts() {
+            todayHighTempTop10CalloutsEnabled = !todayHighTempTop10CalloutsEnabled;
+            updateTodayTemperatureExtremeTop10Callouts();
+        }
+        function toggleTodayLowlandLowTempTop10Callouts() {
+            todayLowlandLowTempTop10CalloutsEnabled = !todayLowlandLowTempTop10CalloutsEnabled;
+            updateTodayTemperatureExtremeTop10Callouts();
+        }
+        function toggleTodayMountainLowTempTop10Callouts() {
+            todayMountainLowTempTop10CalloutsEnabled = !todayMountainLowTempTop10CalloutsEnabled;
+            updateTodayTemperatureExtremeTop10Callouts();
+        }
+
+        function getTodayOfficialDailyExtremeTemperature(station, type) {
+            if (!station || !['high', 'low'].includes(type)) return NaN;
+            const daily = station?.WeatherElement?.DailyExtreme || {};
+            const group = type === 'high' ? daily?.DailyHigh : daily?.DailyLow;
+            const info = group?.TemperatureInfo || {};
+            const readTime = (value, depth = 0) => {
+                if (depth > 5 || value == null || value === '') return NaN;
+                if (typeof value === 'string' || typeof value === 'number') {
+                    const ms = Date.parse(String(value).trim());
+                    return Number.isFinite(ms) ? ms : NaN;
+                }
+                if (Array.isArray(value)) {
+                    for (const item of value) {
+                        const ms = readTime(item, depth + 1);
+                        if (Number.isFinite(ms)) return ms;
+                    }
+                    return NaN;
+                }
+                if (typeof value === 'object') {
+                    for (const key of ['DateTime', 'dateTime', 'datetime', 'value', 'Value', 'time', 'Time', '#text', 'text']) {
+                        if (key in value) {
+                            const ms = readTime(value[key], depth + 1);
+                            if (Number.isFinite(ms)) return ms;
+                        }
+                    }
+                }
+                return NaN;
+            };
+            const occurred = readTime(
+                info?.Occurred_at ?? info?.OccurredAt ?? group?.Occurred_at ?? group?.OccurredAt
+            );
+            if (!Number.isFinite(occurred) || getTaiwanDateKey(occurred) !== getTaiwanDateKey()) return NaN;
+            // 僅採用氣象署有今日發生時間的 DailyExtreme 官方值，不以目前氣溫補值。
+            const raw = info?.AirTemperature ?? group?.AirTemperature ??
+                (type === 'high' ? daily?.DailyHighTemperature : daily?.DailyLowTemperature);
+            const value = Number(raw);
+            return Number.isFinite(value) && value > -50 && value < 60
+                ? Number(value.toFixed(1))
+                : NaN;
+        }
+
+        function updateTodayTemperatureExtremeTop10Callouts() {
+            const configs = [
+                {rowId:'todayHighTempTop10ToggleRow', toggleId:'todayHighTempTop10Toggle', stateId:'todayHighTempTop10ToggleState', enabled:todayHighTempTop10CalloutsEnabled, layerName:'high'},
+                {rowId:'todayLowlandLowTempTop10ToggleRow', toggleId:'todayLowlandLowTempTop10Toggle', stateId:'todayLowlandLowTempTop10ToggleState', enabled:todayLowlandLowTempTop10CalloutsEnabled, layerName:'lowland'},
+                {rowId:'todayMountainLowTempTop10ToggleRow', toggleId:'todayMountainLowTempTop10Toggle', stateId:'todayMountainLowTempTop10ToggleState', enabled:todayMountainLowTempTop10CalloutsEnabled, layerName:'mountain'}
+            ];
+            configs.forEach(config => {
+                const row = document.getElementById(config.rowId);
+                const toggle = document.getElementById(config.toggleId);
+                const state = document.getElementById(config.stateId);
+                if (row) row.style.display = currentMapMode === 'temp' ? 'flex' : 'none';
+                if (toggle) toggle.setAttribute('aria-pressed', String(config.enabled));
+                if (state) state.textContent = config.enabled ? '顯示' : '隱藏';
+            });
+            if (!map || typeof L === 'undefined') return;
+
+            if (!todayHighTempTop10CalloutLayer) todayHighTempTop10CalloutLayer = L.layerGroup().addTo(map);
+            if (!todayLowlandLowTempTop10CalloutLayer) todayLowlandLowTempTop10CalloutLayer = L.layerGroup().addTo(map);
+            if (!todayMountainLowTempTop10CalloutLayer) todayMountainLowTempTop10CalloutLayer = L.layerGroup().addTo(map);
+            todayHighTempTop10CalloutLayer.clearLayers();
+            todayLowlandLowTempTop10CalloutLayer.clearLayers();
+            todayMountainLowTempTop10CalloutLayer.clearLayers();
+            if (currentMapMode !== 'temp' || configs.every(config => !config.enabled)) return;
+
+            const dailyById = new Map();
+            (Array.isArray(weatherStationData) ? weatherStationData : []).forEach(station => {
+                const id = String(station?.StationId ?? '').trim();
+                if (id) dailyById.set(id, station);
+            });
+            (Array.isArray(latestHourlyStationData) ? latestHourlyStationData : []).forEach(station => {
+                const id = String(station?.StationId ?? '').trim();
+                if (id) dailyById.set(id, station);
+            });
+
+            const groups = {high:[], lowland:[], mountain:[]};
+            (Array.isArray(weatherStationData) ? weatherStationData : []).forEach(station => {
+                const id = String(station?.StationId ?? '').trim();
+                if (!id) return;
+                const {lat, lon} = getStationLatLon(station);
+                if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+                const elevationRaw = station?.Elevation ?? station?.StationAltitude ??
+                    station?.GeoInfo?.Elevation ?? station?.GeoInfo?.StationAltitude ?? station?.GeoInfo?.Altitude;
+                const elevation = elevationRaw === '' || elevationRaw == null ? NaN : Number(elevationRaw);
+                if (!Number.isFinite(elevation) || elevation < 0) return;
+                const dailyStation = dailyById.get(id) || station;
+                if (todayHighTempTop10CalloutsEnabled) {
+                    const value = getTodayOfficialDailyExtremeTemperature(dailyStation, 'high');
+                    if (Number.isFinite(value)) groups.high.push({station,id,value,lat,lon});
+                }
+                if (elevation <= 200 && todayLowlandLowTempTop10CalloutsEnabled) {
+                    const value = getTodayOfficialDailyExtremeTemperature(dailyStation, 'low');
+                    if (Number.isFinite(value)) groups.lowland.push({station,id,value,lat,lon});
+                } else if (elevation > 200 && todayMountainLowTempTop10CalloutsEnabled) {
+                    const value = getTodayOfficialDailyExtremeTemperature(dailyStation, 'low');
+                    if (Number.isFinite(value)) groups.mountain.push({station,id,value,lat,lon});
+                }
+            });
+
+            const render = (items, layer, direction, palette, zBase) => {
+                const sorted = items.sort((a,b) => direction === 'high' ? b.value-a.value : a.value-b.value).slice(0,10);
+                sorted.forEach((item,index) => {
+                    const name = escapeQuickRankingText(String(item.station?.StationName || item.id || '測站'));
+                    const side = index % 2 === 0 ? 1 : -1;
+                    const rowIndex = Math.floor(index / 2);
+                    const dx = side * (index < 4 ? 60 : 70);
+                    const dy = (rowIndex - 2) * 36 + (side < 0 ? 8 : -8);
+                    const lineEndX = dx > 0 ? dx : dx - 154;
+                    const length = Math.sqrt(lineEndX*lineEndX + dy*dy);
+                    const angle = Math.atan2(dy,lineEndX) * 180 / Math.PI;
+                    const labelLeft = dx > 0 ? dx : dx - 154;
+                    const valueText = `${item.value.toFixed(1)} °C`;
+                    const html = `<div style="position:relative;width:1px;height:1px;overflow:visible;pointer-events:none;">
+                        <span style="position:absolute;left:0;top:0;width:${length.toFixed(1)}px;height:2px;background:${palette.line};box-shadow:0 0 3px rgba(15,23,42,.95);transform-origin:0 50%;transform:rotate(${angle.toFixed(2)}deg);"></span>
+                        <span style="position:absolute;left:${labelLeft}px;top:${dy-13}px;display:flex;align-items:center;gap:4px;white-space:nowrap;padding:4px 6px;border:1px solid ${palette.border};border-radius:7px;background:${palette.background};color:#fff;font-size:10px;line-height:1.2;font-weight:800;box-shadow:0 2px 7px rgba(0,0,0,.45);">
+                            <b style="color:${palette.rank};">#${index+1}</b><span>${name}</span><strong style="color:${palette.value};">${valueText}</strong>
+                        </span>
+                    </div>`;
+                    L.marker([item.lat,item.lon], {
+                        pane:'markerPane',interactive:false,keyboard:false,zIndexOffset:zBase-index,
+                        icon:L.divIcon({className:'rain-top10-callout-icon',html,iconSize:[1,1],iconAnchor:[0,0]})
+                    }).addTo(layer);
+                });
+            };
+            if (todayHighTempTop10CalloutsEnabled) render(groups.high,todayHighTempTop10CalloutLayer,'high',{
+                line:'#fb923c',border:'rgba(251,146,60,.98)',background:'rgba(67,28,12,.96)',rank:'#fed7aa',value:'#fdba74'
+            },13000);
+            if (todayLowlandLowTempTop10CalloutsEnabled) render(groups.lowland,todayLowlandLowTempTop10CalloutLayer,'low',{
+                line:'#60a5fa',border:'rgba(96,165,250,.98)',background:'rgba(15,35,72,.96)',rank:'#bfdbfe',value:'#93c5fd'
+            },14000);
+            if (todayMountainLowTempTop10CalloutsEnabled) render(groups.mountain,todayMountainLowTempTop10CalloutLayer,'low',{
+                line:'#4ade80',border:'rgba(74,222,128,.98)',background:'rgba(6,35,27,.96)',rank:'#bbf7d0',value:'#86efac'
+            },15000);
         }
 
         // 各縣市主要代表站：清單呈現在地圖下方，地圖僅對目前選取站點顯示短引線。
