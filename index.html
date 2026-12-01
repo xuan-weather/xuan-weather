@@ -9745,7 +9745,7 @@ html[data-theme="dark"] .xuan-popup-v2 .station-popup-slide-title{color:#f8fafc!
                 </div>
                 <div class="temperature-history-map-control" id="temperatureHistoryMapControl">
                     <button type="button" class="temperature-history-map-trigger" id="temperatureHistoryMapTrigger" aria-expanded="false" aria-controls="temperatureHistoryMapPanel" onclick="toggleTemperatureHistoryPanel()">
-                        <i class="fas fa-clock-rotate-left" aria-hidden="true"></i><span>歷史</span>
+                        <i class="fas fa-clock" aria-hidden="true"></i><span id="temperatureHistoryMapTriggerLabel">時間</span>
                     </button>
                     <div class="temperature-history-map-panel" id="temperatureHistoryMapPanel" role="region" aria-label="過去24小時氣溫分布回放">
                         <div class="temperature-history-map-head"><span>🕒 過去 24 小時氣溫分布</span><span id="temperatureHistoryMapCount">-- 筆</span></div>
@@ -32359,7 +32359,7 @@ const popVal = getPopForStation(county, town);
                 const raw = snapshot.values[i];
                 if (raw === null || raw === undefined || raw === '') return;
                 const value = Number(raw);
-                if (Number.isFinite(value) && value !== 0 && value >= -50 && value <= 60) values.set(String(id),value);
+                if (Number.isFinite(value) && value >= -50 && value <= 60) values.set(String(id),value);
             });
             temperatureHistoryReplayValues = values;
             temperatureHistoryReplayTimestamp = Number(snapshot.ts);
@@ -32367,6 +32367,8 @@ const popVal = getPopForStation(county, town);
             const range = document.getElementById('temperatureHistoryMapRange');
             if (range && Number(range.value)!==index) range.value=String(index);
             const status = document.getElementById('temperatureHistoryMapStatus');
+            const selectedTimeLabel = document.getElementById('temperatureHistoryMapTriggerLabel');
+            if (selectedTimeLabel) selectedTimeLabel.textContent = formatTemperatureHistoryTime(snapshot.ts);
             if (status) status.textContent = '歷史觀測：'+formatTemperatureHistoryTime(snapshot.ts)+' · 有效測站 '+values.size+' 站';
             if (currentMapMode !== 'temp') switchMapMode('temp');
             else renderMapMarkers();
@@ -32376,6 +32378,8 @@ const popVal = getPopForStation(county, town);
             temperatureHistoryReplayValues = new Map();
             temperatureHistoryReplayTimestamp = null;
             const status = document.getElementById('temperatureHistoryMapStatus');
+            const selectedTimeLabel = document.getElementById('temperatureHistoryMapTriggerLabel');
+            if (selectedTimeLabel) selectedTimeLabel.textContent = '時間';
             if (status) status.textContent = '目前顯示：最新即時氣溫';
             closeTemperatureHistoryPanel();
             if (currentMapMode === 'temp') renderMapMarkers();
