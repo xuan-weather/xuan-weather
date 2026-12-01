@@ -32362,6 +32362,8 @@ const popVal = getPopForStation(county, town);
                     const dailyExtremeStation = dailyExtremeStationById.get(stationIdForRange) || station;
                     const dailyTemperatureRange = currentMapMode === 'tempRange'
                         ? getCwaTodayTemperatureRange(dailyExtremeStation) : NaN;
+                    // 溫差資料缺漏或尚未完整時先隱藏測站；資料有效後依溫差數值顯示彩色圓點。
+                    if (currentMapMode === 'tempRange' && !Number.isFinite(dailyTemperatureRange)) return;
                     // 溫差資料尚未完整時仍保留測站位置，以中性灰點表示；
                     // 不虛構溫差值，也不因極值時間欄位暫缺而整站消失。
                     // 氣溫地圖只顯示有有效氣溫、且儀器狀態正常的測站。
@@ -32409,7 +32411,7 @@ const popVal = getPopForStation(county, town);
                         unit = '°C';
                     } else if (currentMapMode === 'tempRange') {
                         val = dailyTemperatureRange;
-                        color = Number.isFinite(val) ? getDailyTemperatureRangeColor(val) : '#94a3b8';
+                        color = getDailyTemperatureRangeColor(val);
                         unit = '°C';
                     } else if (currentMapMode === 'pop') {
                         val = popVal;
