@@ -1,0 +1,43 @@
+name: One-time hide stations without temperature range data
+on:
+  push:
+    paths:
+      - ".github/workflows/one-time-hide-empty-temperature-range-markers.yml"
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Hide temperature range markers without valid data
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const file = 'index.html';
+          let html = fs.readFileSync(file, 'utf8');
+          const bytes = Buffer.from(html, 'utf8');
+          const blobSha = crypto.createHash('sha1')
+            .update(Buffer.concat([Buffer.from('blob ' + bytes.length + '\0'), bytes]))
+            .digest('hex');
+          const expectedSha = 'b3d7608cc3424aefbb29f5d7271969af751aa7ef';
+          if (blobSha !== expectedSha) {
+            throw new Error('index.html 已有其他更新，停止套用以避免覆蓋。實際 SHA: ' + blobSha);
+          }
+          const before = "                    const dailyTemperatureRange = currentMapMode === 'tempRange'\n                        ? getCwaTodayTemperatureRange(dailyExtremeStation) : NaN;\n";
+          const after = before + "                    // 日溫差尚無完整且有效的今日最高／最低溫資料時，不繪製測站圓點。\n                    if (currentMapMode === 'tempRange' && !Number.isFinite(dailyTemperatureRange)) return;\n";
+          const count = html.split(before).length - 1;
+          if (count !== 1) throw new Error('溫差資料判斷錨點預期 1 個，實際 ' + count);
+          html = html.replace(before, after);
+          fs.writeFileSync(file, html, 'utf8');
+          NODE
+          git rm .github/workflows/one-time-hide-empty-temperature-range-markers.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "fix: hide temperature range markers without valid data"
+          git push origin HEAD:main
