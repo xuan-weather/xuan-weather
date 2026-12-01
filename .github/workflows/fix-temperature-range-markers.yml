@@ -1,0 +1,45 @@
+name: Fix daily temperature range markers
+on:
+  push:
+    paths:
+      - ".github/workflows/fix-temperature-range-markers.yml"
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Hide markers until complete temperature range is available
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const file = 'index.html';
+          let html = fs.readFileSync(file, 'utf8');
+          const bytes = Buffer.from(html, 'utf8');
+          const sha = crypto.createHash('sha1')
+            .update(Buffer.concat([Buffer.from('blob ' + bytes.length + '\0'), bytes]))
+            .digest('hex');
+          const expected = 'b3d7608cc3424aefbb29f5d7271969af751aa7ef';
+          if (sha !== expected) throw new Error('index.html changed; expected ' + expected + ', got ' + sha);
+          const pattern = /(const dailyTemperatureRange = currentMapMode === 'tempRange'\s*\?\s*getCwaTodayTemperatureRange\(dailyExtremeStation\)\s*:\s*NaN;\s*)/g;
+          const matches = [...html.matchAll(pattern)];
+          if (matches.length !== 1) throw new Error('Expected exactly one dailyTemperatureRange calculation, got ' + matches.length);
+          const insertion = matches[0][1] +
+            "                    // 溫差缺少今日最高溫或最低溫等必要資料時，先隱藏測站；資料完整後才顯示對應色階圓點。\n" +
+            "                    if (currentMapMode === 'tempRange' && !Number.isFinite(dailyTemperatureRange)) return;\n";
+          html = html.replace(pattern, () => insertion);
+          fs.writeFileSync(file, html, 'utf8');
+          NODE
+          git rm -f --ignore-unmatch .github/workflows/fix-temperature-range-markers.yml .github/workflows/fix-empty-daily-temperature-range-markers.yml .github/workflows/one-time-hide-empty-temperature-range-markers.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "fix: hide temperature range markers until data is complete"
+          git push origin HEAD:main
