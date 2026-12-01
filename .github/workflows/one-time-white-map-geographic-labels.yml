@@ -1,0 +1,109 @@
+name: Add geographic labels to white observation map
+on:
+  push:
+    paths:
+      - '.github/workflows/one-time-white-map-geographic-labels.yml'
+permissions:
+  contents: write
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Add sea and neighboring-country labels for white map only
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('index.html')
+          s = p.read_text(encoding='utf-8')
+
+          old_decl = "        let mainMapReferenceLabels = null;"
+          new_decl = """        let mainMapReferenceLabels = null;
+                  let mainMapGeographicLabels = null;
+                  let mainMapGeographicLabelsZoomHandler = null;"""
+
+          anchor = "        // 白色行政區底圖：以 Natural Earth 國界 GeoJSON 畫出全球邊線，海洋與陸地維持純白，完全不使用街道圖磚。\n        async function loadMainMapWorldBoundaries(){"
+          helper = """        // 白色底圖專用地理參考標籤：僅標示台灣周邊海域與鄰近國家；
+        // 縮放至地方尺度時自動隱藏，避免干擾測站與行政區資訊。
+        function syncMainMapGeographicLabels(){
+            if(!map) return;
+            const shouldShow = mainMapCurrentStyle === 'white' && map.getZoom() <= 7.5;
+            if(shouldShow){
+                if(!mainMapGeographicLabels){
+                    if(!map.getPane('mainMapGeographicLabelsPane')){
+                        map.createPane('mainMapGeographicLabelsPane');
+                    }
+                    const pane=map.getPane('mainMapGeographicLabelsPane');
+                    pane.style.zIndex='390';
+                    pane.style.pointerEvents='none';
+                    mainMapGeographicLabels=L.layerGroup();
+                    const labels=[
+                        // 海域名稱
+                        {lat:24.45,lon:119.05,text:'臺灣海峽',kind:'sea'},
+                        {lat:27.65,lon:123.05,text:'東海',kind:'sea'},
+                        {lat:19.35,lon:116.55,text:'南海',kind:'sea'},
+                        {lat:22.15,lon:126.35,text:'菲律賓海',kind:'sea'},
+                        {lat:25.20,lon:130.15,text:'太平洋',kind:'sea'},
+                        // 鄰近國家／地區
+                        {lat:28.15,lon:119.05,text:'中國大陸',kind:'country'},
+                        {lat:36.25,lon:127.75,text:'南韓',kind:'country'},
+                        {lat:39.15,lon:127.25,text:'北韓',kind:'country'},
+                        {lat:35.10,lon:137.05,text:'日本',kind:'country'},
+                        {lat:17.35,lon:122.15,text:'菲律賓',kind:'country'}
+                    ];
+                    labels.forEach(item=>{
+                        const isSea=item.kind==='sea';
+                        const color=isSea?'#66869F':'#526477';
+                        const weight=isSea?'500':'750';
+                        const fontStyle=isSea?'italic':'normal';
+                        const html='<span style="display:inline-block;white-space:nowrap;padding:2px 5px;border-radius:5px;font-size:12px;font-weight:'+weight+';font-style:'+fontStyle+';letter-spacing:1px;color:'+color+';background:rgba(255,255,255,.58);text-shadow:0 1px 2px rgba(255,255,255,.95);">'+item.text+'</span>';
+                        L.marker([item.lat,item.lon],{
+                            pane:'mainMapGeographicLabelsPane',
+                            interactive:false,
+                            keyboard:false,
+                            icon:L.divIcon({
+                                className:'xuan-main-geographic-label',
+                                html,
+                                iconSize:null,
+                                iconAnchor:[0,0]
+                            })
+                        }).addTo(mainMapGeographicLabels);
+                    });
+                }
+                if(!map.hasLayer(mainMapGeographicLabels)) mainMapGeographicLabels.addTo(map);
+            }else if(mainMapGeographicLabels && map.hasLayer(mainMapGeographicLabels)){
+                map.removeLayer(mainMapGeographicLabels);
+            }
+            if(!mainMapGeographicLabelsZoomHandler){
+                mainMapGeographicLabelsZoomHandler=()=>syncMainMapGeographicLabels();
+                map.on('zoomend',mainMapGeographicLabelsZoomHandler);
+            }
+        }
+
+        // 白色行政區底圖：以 Natural Earth 國界 GeoJSON 畫出全球邊線，海洋與陸地維持純白，完全不使用街道圖磚。
+        async function loadMainMapWorldBoundaries(){"""
+
+          old_call = "            mainMapCurrentStyle = style;\n            if (style === 'satellite' || style === 'white') {"
+          new_call = "            mainMapCurrentStyle = style;\n            syncMainMapGeographicLabels();\n            if (style === 'satellite' || style === 'white') {"
+
+          if s.count(old_decl)!=1: raise SystemExit(f'global declaration anchor count={s.count(old_decl)}')
+          if s.count(anchor)!=1: raise SystemExit(f'world boundary function anchor count={s.count(anchor)}')
+          if s.count(old_call)!=1: raise SystemExit(f'style switch anchor count={s.count(old_call)}')
+          if 'function syncMainMapGeographicLabels()' in s: raise SystemExit('geographic label helper already exists')
+          s=s.replace(old_decl,new_decl,1).replace(anchor,helper,1).replace(old_call,new_call,1)
+          p.write_text(s,encoding='utf-8')
+          print('Added white-map-only sea/country labels; labels hide above zoom 7.5.')
+          PY
+      - name: Commit and push targeted update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/one-time-white-map-geographic-labels.yml
+          git add index.html
+          git commit -m "Add regional sea and country labels to white map"
+          git push origin HEAD:main
