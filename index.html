@@ -3911,7 +3911,7 @@
         [data-theme="light"] .wind-flow-metric-switch,[data-theme="light"] .wind-flow-path-toggle-row{background:rgba(226,232,240,.55);}
         .wind-flow-arrow-wrap{position:absolute;left:50%;top:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;overflow:visible;transform:translate(-50%,-50%);pointer-events:none;}
         .wind-flow-marker-content{position:relative;width:24px;height:24px;display:block;overflow:visible;pointer-events:none;}
-         .wind-flow-inside-value{position:absolute;left:50%;top:19px;transform:translateX(-50%);z-index:3;min-width:22px;padding:2px 4px;border-radius:6px;background:rgba(15,23,42,.92);color:#fff;font-size:11px;font-weight:900;line-height:1;text-align:center;text-shadow:none;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.35);pointer-events:none;}
+         .wind-flow-inside-value{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:3;min-width:18px;padding:1px 3px;border-radius:5px;background:rgba(15,23,42,.92);color:#fff;font-size:9px;font-weight:900;line-height:1;text-align:center;text-shadow:none;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.35);pointer-events:none;}
         .wind-flow-speed-label{position:absolute;left:50%;top:calc(100% + 2px);transform:translateX(-50%);display:block;margin:0;white-space:nowrap;font-size:11px;font-weight:700;line-height:1.1;color:#fff;text-shadow:1px 1px 2px rgba(0,0,0,.95),-1px -1px 2px rgba(0,0,0,.8);font-variant-numeric:tabular-nums;}
         .wind-flow-arrow{display:block;font-size:14px;line-height:1;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 2px rgba(255,255,255,.65);transform-origin:50% 50%;animation:windFlowPulse 1.8s ease-in-out infinite;}
         .wind-flow-arrow.no-direction{color:#94a3b8!important;font-size:11px;animation:none;}
@@ -30340,8 +30340,8 @@ const popVal = getPopForStation(county, town);
 
                 const color = getAqiMapColor(aqi);
                 const displayVal = String(Math.round(aqi));
-                const showInsideValue = mapStationDotValuesEnabled;
-                const markerSize = showInsideValue ? 34 : 14;
+                const showInsideValue = false; // AQI 不加入圓點內數值功能
+                const markerSize = showInsideValue ? 28 : 14;
                 const showLabel = shouldShowMapValueLabels() && !mapStationDotValuesEnabled;
 
                 // 與全台觀測地圖一致：開啟數值時放大至 34×34px，整數置中顯示。
@@ -32329,10 +32329,10 @@ const popVal = getPopForStation(county, town);
                     if (!Number.isFinite(val) || !mapFilterPass(val)) return;
                     const showLabel = shouldShowMapValueLabels() && !mapStationDotValuesEnabled;
                     const displayVal = String(Math.round(val));
-                    const showInsideValue = mapStationDotValuesEnabled;
-                    const dotSize = showInsideValue ? 34 : 14;
+                    const showInsideValue = false; // 降雨機率不加入圓點內數值功能
+                    const dotSize = showInsideValue ? 28 : 14;
                     const color = getPopColor(val);
-                    const insideText = showInsideValue ? '<span style="font-size:'+(displayVal.length>=3?11:13)+'px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.9);">'+displayVal+'</span>' : '';
+                    const insideText = showInsideValue ? '<span style="font-size:'+(displayVal.length>=3?9:11)+'px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.9);">'+displayVal+'</span>' : '';
                     const iconHtml = '<div style="background-color:'+color+';width:'+dotSize+'px;height:'+dotSize+'px;border-radius:50%;border:2px solid white;box-shadow:0 0 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;position:relative;">'+insideText+(showLabel?'<div style="position:absolute;top:'+(dotSize+2)+'px;white-space:nowrap;font-size:11px;font-weight:700;color:#fff;text-shadow:1px 1px 2px rgba(0,0,0,.8);">'+displayVal+'</div>':'')+'</div>';
                     const marker = L.marker([record.lat, record.lon], { icon: L.divIcon({ className:'custom-station-marker township-pop-marker', html:iconHtml, iconSize:[dotSize,dotSize], iconAnchor:[dotSize/2,dotSize/2] }) });
                     const startText = record.start ? formatObsTime(record.start) : '--';
@@ -32457,9 +32457,9 @@ const popVal = getPopForStation(county, town);
                     
                     // 恢復氣溫分布圖原本較清楚的測站圓點；與其他圖層一致使用 14px。
                     // 只調整測站圓點外觀，不更動資料、測站座標或其他圖層邏輯。
-                    const showInsideValue = mapStationDotValuesEnabled && Number.isFinite(Number(val));
+                    const showInsideValue = mapStationDotValuesEnabled && currentMapMode !== 'pop' && currentMapMode !== 'aqi' && Number.isFinite(Number(val));
                     const roundedInsideValue = showInsideValue ? String(Math.round(Number(val))) : '';
-                    const markerSize = showInsideValue ? 34 : 14;
+                    const markerSize = showInsideValue ? 28 : 14;
                     const markerBorder = 2;
                     const markerShadow = '0 0 6px rgba(0,0,0,0.4)';
                     const mapValueTextColor = mainMapCurrentStyle === 'white' ? '#263445' : '#fff';
@@ -32467,7 +32467,7 @@ const popVal = getPopForStation(county, town);
                         ? '0 1px 1px rgba(255,255,255,0.95)'
                         : '1px 1px 2px rgba(0,0,0,0.8)';
                     let iconHtml = `<div style="background-color: ${color}; width: ${markerSize}px; height: ${markerSize}px; border-radius: 50%; border: ${markerBorder}px solid white; box-shadow: ${markerShadow}; display: flex; align-items: center; justify-content: center; position: relative; box-sizing: border-box;">`;
-                    if (showInsideValue) iconHtml += '<span style="font-size:'+(roundedInsideValue.length>=3?11:13)+'px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.95);white-space:nowrap;">'+roundedInsideValue+'</span>';
+                    if (showInsideValue) iconHtml += '<span style="font-size:'+(roundedInsideValue.length>=3?9:11)+'px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.95);white-space:nowrap;">'+roundedInsideValue+'</span>';
                     if (showLabel) {
                         iconHtml += `<div style="position: absolute; top: ${markerSize + 2}px; white-space: nowrap; font-size: 11px; font-weight: 700; color: ${mapValueTextColor}; text-shadow: ${mapValueTextShadow}; background: transparent; border: none; padding: 0;">${displayVal}</div>`;
                     }
@@ -32595,11 +32595,11 @@ const popVal = getPopForStation(county, town);
                     const displayVal = rainValue === 0 ? '0' : rainValue.toFixed(1);
                     const roundedRainValue = String(Math.round(rainValue));
                     const showInsideValue = mapStationDotValuesEnabled;
-                    const rainDotSize = showInsideValue ? 34 : 14;
+                    const rainDotSize = showInsideValue ? 28 : 14;
                     const rainColor = currentMapMode === 'rain' ? getRainColor(rainValue) : getRainAccumulatedColor(rainValue);
 
                     let rainOnlyIconHtml = `<div style="background-color:${rainColor};width:${rainDotSize}px;height:${rainDotSize}px;border-radius:50%;border:2px solid white;box-shadow:0 0 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;position:relative;">`;
-                    if (showInsideValue) rainOnlyIconHtml += '<span style="font-size:'+(roundedRainValue.length>=3?11:13)+'px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.95);">'+roundedRainValue+'</span>';
+                    if (showInsideValue) rainOnlyIconHtml += '<span style="font-size:'+(roundedRainValue.length>=3?9:11)+'px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.95);">'+roundedRainValue+'</span>';
                     if (showLabel) rainOnlyIconHtml += `<div style="position:absolute;top:${rainDotSize+2}px;white-space:nowrap;font-size:11px;font-weight:700;color:#fff;text-shadow:1px 1px 2px rgba(0,0,0,.8);background:transparent;border:0;padding:0;">${displayVal}</div>`;
                     rainOnlyIconHtml += `</div>`;
 
