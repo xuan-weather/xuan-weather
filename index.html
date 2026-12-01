@@ -2035,6 +2035,20 @@
             }
         }
         /* Xuan Weather 全螢幕沉浸地圖：延續深色玻璃面板與青藍漸層，不改動底圖及測站圖層。 */
+        /* 氣溫地圖：每10分鐘歷史分布回放控制 */
+        .temperature-history-map-control{display:none;position:absolute;top:66px;right:8px;z-index:1000002;font-family:inherit;pointer-events:auto;}
+        .temperature-history-map-trigger{display:flex;align-items:center;justify-content:center;gap:7px;min-width:42px;height:42px;padding:0 12px;border:1px solid rgba(56,189,248,.42);border-radius:13px;background:rgba(15,23,42,.92);color:#e0f2fe;box-shadow:0 5px 16px rgba(0,0,0,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:12px;font-weight:900;cursor:pointer;}
+        .temperature-history-map-trigger i{font-size:17px;color:#7dd3fc;}
+        .temperature-history-map-panel{display:none;position:absolute;top:49px;right:0;width:min(320px,calc(100vw - 76px));padding:12px;border:1px solid rgba(56,189,248,.32);border-radius:15px;background:rgba(15,23,42,.96);color:#e2e8f0;box-shadow:0 12px 30px rgba(0,0,0,.38);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);}
+        .temperature-history-map-panel.open{display:block;}
+        .temperature-history-map-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;font-size:12px;font-weight:900;}
+        .temperature-history-map-status{font-size:11px;line-height:1.5;color:#bae6fd;min-height:32px;margin-bottom:8px;}
+        .temperature-history-map-range{width:100%;margin:5px 0 2px;accent-color:#38bdf8;cursor:pointer;}
+        .temperature-history-map-range-labels{display:flex;justify-content:space-between;gap:8px;color:#94a3b8;font-size:9px;}
+        .temperature-history-map-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:10px;}
+        .temperature-history-map-actions button{min-height:32px;padding:6px 10px;border:1px solid rgba(56,189,248,.35);border-radius:9px;background:rgba(14,165,233,.12);color:#e0f2fe;font-size:10px;font-weight:850;cursor:pointer;}
+        .temperature-history-map-actions button.live{background:linear-gradient(135deg,#0891b2,#2563eb);border-color:transparent;color:#fff;}
+        @media(max-width:480px){.temperature-history-map-control{top:66px;right:7px}.temperature-history-map-panel{width:min(300px,calc(100vw - 70px));}}
         .map-immersive-tools{display:none;position:absolute;left:12px;bottom:18px;z-index:1000003;max-width:min(310px,calc(100vw - 24px));pointer-events:auto;font-family:inherit;}
         #map.leaflet-fullscreen-on .map-immersive-tools,#map.leaflet-pseudo-fullscreen .map-immersive-tools,#map.map-layer-fullscreen-active .map-immersive-tools{display:block;}
         .map-immersive-tools-toggle{display:flex;align-items:center;gap:9px;min-height:42px;padding:0 14px;border:1px solid rgba(56,189,248,.42);border-radius:14px;background:rgba(15,23,42,.88);color:#e2e8f0;box-shadow:0 8px 24px rgba(0,0,0,.28);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:12px;font-weight:850;cursor:pointer;}
@@ -9727,6 +9741,21 @@ html[data-theme="dark"] .xuan-popup-v2 .station-popup-slide-title{color:#f8fafc!
                         <button type="button" id="btnMapWindFlow" onclick="switchMapMode('windFlow')">🌬️ 風場流向</button>
                         <button type="button" id="btnMapTempRange" onclick="switchMapMode('tempRange')">🌡️ 溫差</button>
                         <button type="button" id="btnMapAqi" onclick="switchMapMode('aqi')">😷 空品</button>
+                    </div>
+                </div>
+                <div class="temperature-history-map-control" id="temperatureHistoryMapControl">
+                    <button type="button" class="temperature-history-map-trigger" id="temperatureHistoryMapTrigger" aria-expanded="false" aria-controls="temperatureHistoryMapPanel" onclick="toggleTemperatureHistoryPanel()">
+                        <i class="fas fa-clock-rotate-left" aria-hidden="true"></i><span>歷史</span>
+                    </button>
+                    <div class="temperature-history-map-panel" id="temperatureHistoryMapPanel" role="region" aria-label="過去24小時氣溫分布回放">
+                        <div class="temperature-history-map-head"><span>🕒 過去 24 小時氣溫分布</span><span id="temperatureHistoryMapCount">-- 筆</span></div>
+                        <div class="temperature-history-map-status" id="temperatureHistoryMapStatus">正在準備歷史資料…</div>
+                        <input class="temperature-history-map-range" id="temperatureHistoryMapRange" type="range" min="0" max="0" step="1" value="0" aria-label="選擇歷史氣溫時間" oninput="selectTemperatureHistorySnapshot(this.value)" disabled>
+                        <div class="temperature-history-map-range-labels"><span id="temperatureHistoryMapOldest">最早</span><span>每 10 分鐘</span><span id="temperatureHistoryMapNewest">最新</span></div>
+                        <div class="temperature-history-map-actions">
+                            <button type="button" onclick="closeTemperatureHistoryPanel()">關閉</button>
+                            <button type="button" class="live" onclick="returnToLiveTemperatureMap()">返回即時</button>
+                        </div>
                     </div>
                 </div>
                 <div class="map-immersive-tools" id="mapImmersiveTools">
@@ -32238,8 +32267,123 @@ const popVal = getPopForStation(county, town);
             const count=root.querySelector('.station-popup-slide-count'); if(count)count.textContent=`${index+1} / ${total}`;
         };
 
+        // 氣溫地圖歷史回放：資料由 GitHub Actions 從 CWA O-A0003-001 每10分鐘觀測歷史整理。
+        let temperatureHistoryReplayActive = false;
+        let temperatureHistoryReplayValues = new Map();
+        let temperatureHistoryReplayTimestamp = null;
+        let temperatureHistoryReplayPayload = null;
+        let temperatureHistoryReplayLoading = false;
+
+        function updateTemperatureHistoryControlVisibility() {
+            const root = document.getElementById('temperatureHistoryMapControl');
+            if (root) root.style.display = currentMapMode === 'temp' ? 'block' : 'none';
+        }
+        function formatTemperatureHistoryTime(ts) {
+            const d = new Date(Number(ts));
+            if (!Number.isFinite(d.getTime())) return '--';
+            return new Intl.DateTimeFormat('zh-TW', {
+                timeZone:'Asia/Taipei', month:'2-digit', day:'2-digit',
+                hour:'2-digit', minute:'2-digit', hour12:false
+            }).format(d);
+        }
+        function closeTemperatureHistoryPanel() {
+            const panel = document.getElementById('temperatureHistoryMapPanel');
+            const trigger = document.getElementById('temperatureHistoryMapTrigger');
+            if (panel) panel.classList.remove('open');
+            if (trigger) trigger.setAttribute('aria-expanded','false');
+        }
+        async function loadTemperatureHistoryReplay() {
+            if (temperatureHistoryReplayPayload) return temperatureHistoryReplayPayload;
+            if (temperatureHistoryReplayLoading) {
+                while (temperatureHistoryReplayLoading) await new Promise(resolve => setTimeout(resolve,100));
+                return temperatureHistoryReplayPayload;
+            }
+            temperatureHistoryReplayLoading = true;
+            const status = document.getElementById('temperatureHistoryMapStatus');
+            try {
+                const response = await fetch('./data/history/temperature-map-10min.json?t='+Date.now(), {cache:'no-store'});
+                if (!response.ok) throw new Error('HTTP '+response.status);
+                const payload = await response.json();
+                if (!Array.isArray(payload.stationIds) || !Array.isArray(payload.times) || !payload.times.length) {
+                    throw new Error('目前沒有可用的每10分鐘歷史氣溫資料');
+                }
+                payload.times = payload.times.filter(item => Number.isFinite(Number(item?.ts)) && Array.isArray(item?.values))
+                    .sort((a,b)=>Number(a.ts)-Number(b.ts));
+                if (!payload.times.length) throw new Error('歷史時間資料格式不完整');
+                temperatureHistoryReplayPayload = payload;
+                return payload;
+            } catch (error) {
+                if (status) status.textContent = '歷史資料載入失敗：'+(error?.message||'請稍後重試');
+                throw error;
+            } finally {
+                temperatureHistoryReplayLoading = false;
+            }
+        }
+        async function toggleTemperatureHistoryPanel() {
+            if (currentMapMode !== 'temp') switchMapMode('temp');
+            const panel = document.getElementById('temperatureHistoryMapPanel');
+            const trigger = document.getElementById('temperatureHistoryMapTrigger');
+            if (!panel) return;
+            if (panel.classList.contains('open')) { closeTemperatureHistoryPanel(); return; }
+            panel.classList.add('open');
+            if (trigger) trigger.setAttribute('aria-expanded','true');
+            const status = document.getElementById('temperatureHistoryMapStatus');
+            if (!temperatureHistoryReplayPayload) {
+                if (status) status.textContent = '正在載入過去 24 小時測站紀錄…';
+                try {
+                    const payload = await loadTemperatureHistoryReplay();
+                    const range = document.getElementById('temperatureHistoryMapRange');
+                    const count = document.getElementById('temperatureHistoryMapCount');
+                    const oldest = document.getElementById('temperatureHistoryMapOldest');
+                    const newest = document.getElementById('temperatureHistoryMapNewest');
+                    if (range) { range.min='0'; range.max=String(payload.times.length-1); range.step='1'; range.value=String(payload.times.length-1); range.disabled=false; }
+                    if (count) count.textContent=payload.times.length+' 筆';
+                    if (oldest) oldest.textContent=formatTemperatureHistoryTime(payload.times[0].ts);
+                    if (newest) newest.textContent=formatTemperatureHistoryTime(payload.times[payload.times.length-1].ts);
+                    selectTemperatureHistorySnapshot(payload.times.length-1);
+                } catch (error) {
+                    console.warn('[氣溫歷史回放] 載入失敗：',error);
+                }
+            } else if (!temperatureHistoryReplayActive) {
+                selectTemperatureHistorySnapshot(temperatureHistoryReplayPayload.times.length-1);
+            }
+        }
+        function selectTemperatureHistorySnapshot(indexValue) {
+            const payload = temperatureHistoryReplayPayload;
+            if (!payload || !Array.isArray(payload.times)) return;
+            const index = Math.max(0,Math.min(payload.times.length-1,Math.round(Number(indexValue)||0)));
+            const snapshot = payload.times[index];
+            if (!snapshot || !Array.isArray(snapshot.values)) return;
+            const values = new Map();
+            payload.stationIds.forEach((id,i) => {
+                const raw = snapshot.values[i];
+                if (raw === null || raw === undefined || raw === '') return;
+                const value = Number(raw);
+                if (Number.isFinite(value) && value !== 0 && value >= -50 && value <= 60) values.set(String(id),value);
+            });
+            temperatureHistoryReplayValues = values;
+            temperatureHistoryReplayTimestamp = Number(snapshot.ts);
+            temperatureHistoryReplayActive = true;
+            const range = document.getElementById('temperatureHistoryMapRange');
+            if (range && Number(range.value)!==index) range.value=String(index);
+            const status = document.getElementById('temperatureHistoryMapStatus');
+            if (status) status.textContent = '歷史觀測：'+formatTemperatureHistoryTime(snapshot.ts)+' · 有效測站 '+values.size+' 站';
+            if (currentMapMode !== 'temp') switchMapMode('temp');
+            else renderMapMarkers();
+        }
+        function returnToLiveTemperatureMap() {
+            temperatureHistoryReplayActive = false;
+            temperatureHistoryReplayValues = new Map();
+            temperatureHistoryReplayTimestamp = null;
+            const status = document.getElementById('temperatureHistoryMapStatus');
+            if (status) status.textContent = '目前顯示：最新即時氣溫';
+            closeTemperatureHistoryPanel();
+            if (currentMapMode === 'temp') renderMapMarkers();
+        }
+
         function renderMapMarkers() {
             if (!currentMarkersLayer) return;
+            updateTemperatureHistoryControlVisibility();
             renderTemperatureDistributionCard();
             renderRainfallDistributionCard();
             updateCwaMapStationCount();
@@ -32358,6 +32502,13 @@ const popVal = getPopForStation(county, town);
                 if (Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
                     const data = parseStationElement(station);
                     const stationIdForRange = String(station?.StationId ?? '').trim();
+                    // 回放時只採用該時間戳的歷史氣溫；沒有歷史值的測站不拿現在值補位。
+                    if (currentMapMode === 'temp' && temperatureHistoryReplayActive) {
+                        const historicalValue = temperatureHistoryReplayValues.get(stationIdForRange);
+                        if (!Number.isFinite(historicalValue)) return;
+                        data.temp = historicalValue;
+                        if (temperatureHistoryReplayTimestamp) data.obsTime = new Date(temperatureHistoryReplayTimestamp).toISOString();
+                    }
                     const dailyExtremeStation = dailyExtremeStationById.get(stationIdForRange) || station;
                     const dailyTemperatureRange = currentMapMode === 'tempRange'
                         ? getCwaTodayTemperatureRange(dailyExtremeStation) : NaN;
@@ -32365,7 +32516,7 @@ const popVal = getPopForStation(county, town);
                     // 不虛構溫差值，也不因極值時間欄位暫缺而整站消失。
                     // 氣溫地圖只顯示有有效氣溫、且儀器狀態正常的測站。
                     // 缺值、儀器故障及儀器調校站不繪製灰色圓點；其他圖層不受影響。
-                    if (currentMapMode === 'temp' && hasInvalidTemperatureObservation(station, data)) return;
+                    if (currentMapMode === 'temp' && !temperatureHistoryReplayActive && hasInvalidTemperatureObservation(station, data)) return;
                     const apparentTemperature = currentMapMode === 'apparent'
                         ? calculateObservedApparentTemperature(station, data) : NaN;
                     if (currentMapMode === 'apparent' && !Number.isFinite(apparentTemperature)) return;
