@@ -32304,7 +32304,7 @@ const popVal = getPopForStation(county, town);
                 const response = await fetch('./data/history/temperature-map-10min.json?t='+Date.now(), {cache:'no-store'});
                 if (!response.ok) throw new Error('HTTP '+response.status);
                 const payload = await response.json();
-                if (!Array.isArray(payload.stationIds) || !Array.isArray(payload.times) || !payload.times.length) {
+                if (payload.intervalMinutes !== 10 || !Array.isArray(payload.stationIds) || !Array.isArray(payload.times) || !payload.times.length) {
                     throw new Error('目前沒有可用的每10分鐘歷史氣溫資料');
                 }
                 payload.times = payload.times.filter(item => Number.isFinite(Number(item?.ts)) && Array.isArray(item?.values))
