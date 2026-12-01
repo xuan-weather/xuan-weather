@@ -28695,8 +28695,8 @@ const popVal = getPopForStation(county, town);
                             return {
                                 // 衛星底圖的全球國界改用純白線，與台灣縣市外框一致；
                                 // 其他底圖維持原本低對比灰線。
-                                color:isTaiwan?'transparent':(isSatellite?'#ffffff':'#b8c6d1'),
-                                weight:isTaiwan?0:(isSatellite?1.6:1.05),
+                                color:isTaiwan?'transparent':(isSatellite?'#ffffff':(mainMapCurrentStyle==='white'?'#334155':'#b8c6d1')),
+                                weight:isTaiwan?0:(mainMapCurrentStyle==='white'?1.8:(isSatellite?1.6:1.05)),
                                 opacity:isTaiwan?0:.98,
                                 fillColor:'#ffffff',
                                 // 台灣本島改由縣市 GeoJSON 同源填色；避免 Natural Earth 簡化輪廓與行政區線錯位。
@@ -32374,9 +32374,13 @@ const popVal = getPopForStation(county, town);
                     const markerSize = 14;
                     const markerBorder = 2;
                     const markerShadow = '0 0 6px rgba(0,0,0,0.4)';
+                    const mapValueTextColor = mainMapCurrentStyle === 'white' ? '#263445' : '#fff';
+                    const mapValueTextShadow = mainMapCurrentStyle === 'white'
+                        ? '0 1px 1px rgba(255,255,255,0.95)'
+                        : '1px 1px 2px rgba(0,0,0,0.8)';
                     let iconHtml = `<div style="background-color: ${color}; width: ${markerSize}px; height: ${markerSize}px; border-radius: 50%; border: ${markerBorder}px solid white; box-shadow: ${markerShadow}; display: flex; align-items: center; justify-content: center; position: relative; box-sizing: border-box;">`;
                     if (showLabel) {
-                        iconHtml += `<div style="position: absolute; top: ${markerSize + 2}px; white-space: nowrap; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,0.8); background: transparent; border: none; padding: 0;">${displayVal}</div>`;
+                        iconHtml += `<div style="position: absolute; top: ${markerSize + 2}px; white-space: nowrap; font-size: 11px; font-weight: 700; color: ${mapValueTextColor}; text-shadow: ${mapValueTextShadow}; background: transparent; border: none; padding: 0;">${displayVal}</div>`;
                     }
                     iconHtml += `</div>`;
 
