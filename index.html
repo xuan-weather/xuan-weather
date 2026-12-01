@@ -28695,8 +28695,8 @@ const popVal = getPopForStation(county, town);
                             return {
                                 // 衛星底圖的全球國界改用純白線，與台灣縣市外框一致；
                                 // 其他底圖維持原本低對比灰線。
-                                color:isTaiwan?'transparent':(isSatellite?'#ffffff':(mainMapCurrentStyle==='white'?'#334155':'#b8c6d1')),
-                                weight:isTaiwan?0:(mainMapCurrentStyle==='white'?1.8:(isSatellite?1.6:1.05)),
+                                color:isTaiwan?'transparent':(isSatellite?'#ffffff':(mainMapCurrentStyle==='white'?'#A8B8C8':'#b8c6d1')),
+                                weight:isTaiwan?0:(mainMapCurrentStyle==='white'?1.15:(isSatellite?1.6:1.05)),
                                 opacity:isTaiwan?0:.98,
                                 fillColor:'#ffffff',
                                 // 台灣本島改由縣市 GeoJSON 同源填色；避免 Natural Earth 簡化輪廓與行政區線錯位。
