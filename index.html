@@ -28684,6 +28684,7 @@ const popVal = getPopForStation(county, town);
                         {lat:22.15,lon:126.35,text:'菲律賓海',kind:'sea'},
                         {lat:25.20,lon:130.15,text:'太平洋',kind:'sea'},
                         {lat:20.65,lon:121.20,text:'巴士海峽',kind:'sea'},
+                        {lat:27.15,lon:128.15,text:'琉球群島',kind:'island'},
                         // 國家名稱改以固定尺寸、中心錨點定位，縮放時不再產生左上角偏移。
                         {lat:30.15,lon:116.65,text:'中國大陸',kind:'country'},
                         {lat:36.35,lon:127.85,text:'南韓',kind:'country'},
@@ -28693,10 +28694,11 @@ const popVal = getPopForStation(county, town);
                     ];
                     labels.forEach(item=>{
                         const isSea=item.kind==='sea';
+                        const isIsland=item.kind==='island';
                         const color=isSea?'#66869F':'#526477';
-                        const weight=isSea?'500':'750';
+                        const weight=isSea?'500':(isIsland?'650':'750');
                         const fontStyle=isSea?'italic':'normal';
-                        const width=isSea?112:120;
+                        const width=isSea?112:(isIsland?128:120);
                         const rotation=item.angle?'transform:rotate('+item.angle+'deg);transform-origin:center center;':'';
                         const html='<div style="width:'+width+'px;height:24px;display:flex;align-items:center;justify-content:center;white-space:nowrap;box-sizing:border-box;padding:2px 5px;font-size:12px;font-weight:'+weight+';font-style:'+fontStyle+';letter-spacing:1px;color:'+color+';background:transparent;text-shadow:0 1px 2px rgba(255,255,255,.95);'+rotation+'">'+item.text+'</div>';
                         L.marker([item.lat,item.lon],{
