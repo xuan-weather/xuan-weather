@@ -9639,15 +9639,15 @@ html[data-theme="dark"] .xuan-popup-v2 .station-popup-slide-title{color:#f8fafc!
                             </button>
                         </div>
                         <div id="lowlandLowTempTop10ToggleRow" class="wind-flow-path-toggle-row" style="display:none;margin-top:10px;border-color:rgba(59,130,246,.28);background:rgba(59,130,246,.07);">
-                            <span class="wind-flow-path-toggle-label">平地低溫前 10 名引線標示</span>
-                            <button type="button" id="lowlandLowTempTop10Toggle" class="wind-flow-path-toggle" aria-label="顯示或隱藏平地低溫前 10 名引線標示" aria-pressed="false" onclick="toggleLowlandLowTempTop10Callouts()">
+                            <span class="wind-flow-path-toggle-label">目前平地低溫前 10 名引線標示</span>
+                            <button type="button" id="lowlandLowTempTop10Toggle" class="wind-flow-path-toggle" aria-label="顯示或隱藏目前平地低溫前 10 名引線標示" aria-pressed="false" onclick="toggleLowlandLowTempTop10Callouts()">
                                 <span class="wind-flow-path-toggle-track" aria-hidden="true"><span class="wind-flow-path-toggle-knob"></span></span>
                                 <span id="lowlandLowTempTop10ToggleState" class="wind-flow-path-toggle-state">隱藏</span>
                             </button>
                         </div>
                         <div id="mountainLowTempTop10ToggleRow" class="wind-flow-path-toggle-row" style="display:none;margin-top:10px;border-color:rgba(16,185,129,.30);background:rgba(16,185,129,.08);">
-                            <span class="wind-flow-path-toggle-label">⛰️ 山區低溫前 10 名引線標示</span>
-                            <button type="button" id="mountainLowTempTop10Toggle" class="wind-flow-path-toggle" aria-label="顯示或隱藏山區低溫前 10 名引線標示" aria-pressed="false" onclick="toggleMountainLowTempTop10Callouts()">
+                            <span class="wind-flow-path-toggle-label">⛰️ 目前山區低溫前 10 名引線標示</span>
+                            <button type="button" id="mountainLowTempTop10Toggle" class="wind-flow-path-toggle" aria-label="顯示或隱藏目前山區低溫前 10 名引線標示" aria-pressed="false" onclick="toggleMountainLowTempTop10Callouts()">
                                 <span class="wind-flow-path-toggle-track" aria-hidden="true"><span class="wind-flow-path-toggle-knob"></span></span>
                                 <span id="mountainLowTempTop10ToggleState" class="wind-flow-path-toggle-state">隱藏</span>
                             </button>
@@ -30430,7 +30430,7 @@ const popVal = getPopForStation(county, town);
             if (toggle) toggle.setAttribute('aria-pressed', String(rainfallTop10CalloutsEnabled));
             if (state) state.textContent = rainfallTop10CalloutsEnabled ? '顯示' : '隱藏';
             const label = toggleRow?.querySelector('.wind-flow-path-toggle-label');
-            if (label) label.textContent = currentMapMode === 'tempRange' ? '🌡️ 溫差前 10 名引線標示' : currentMapMode === 'temp' ? '🌡️ 前 10 名引線標示' : '🌧️ 前 10 名引線標示';
+            if (label) label.textContent = currentMapMode === 'tempRange' ? '🌡️ 溫差前 10 名引線標示' : currentMapMode === 'temp' ? '🌡️ 目前高溫前 10 名引線標示' : '🌧️ 前 10 名引線標示';
             if (!map || typeof L === 'undefined') return;
             if (!rainfallTop10CalloutLayer) rainfallTop10CalloutLayer = L.layerGroup().addTo(map);
             rainfallTop10CalloutLayer.clearLayers();
