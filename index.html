@@ -7321,24 +7321,6 @@ html[data-theme="light"] .xuan-intensity-leaflet-popup .leaflet-popup-close-butt
 
 
 <style id="xuan-storm-filter-style">
-.xuan-storm-filter-row{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  margin-top:10px;padding:10px 11px;border:1px solid rgba(249,115,22,.28);
-  border-radius:11px;background:rgba(249,115,22,.07);color:var(--text-color)
-}
-.xuan-storm-filter-label{font-size:12px;font-weight:800;line-height:1.45}
-.xuan-storm-filter-button{
-  flex:0 0 auto;min-height:34px;padding:7px 12px;border:1px solid rgba(249,115,22,.42);
-  border-radius:9px;background:rgba(249,115,22,.12);color:var(--text-color);
-  font-size:11px;font-weight:900;cursor:pointer
-}
-.xuan-storm-filter-button.active{background:#ffedd5;color:#9a3412;border-color:#fb923c}
-[data-theme="dark"] .xuan-storm-filter-button.active{background:#7c2d12;color:#ffedd5}
-.xuan-storm-filter-note{margin-top:5px;font-size:10px;line-height:1.45;color:var(--text-muted)}
-.xuan-lightning-window{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
-.xuan-lightning-window button{padding:5px 9px;border:1px solid rgba(148,163,184,.28);border-radius:8px;background:rgba(148,163,184,.08);color:var(--text-color);font-size:10px;font-weight:800;cursor:pointer}
-.xuan-lightning-window button.active{background:rgba(14,165,233,.16);border-color:#0ea5e9;color:#0284c7}
-[data-theme="dark"] .xuan-lightning-window button.active{color:#7dd3fc}
 .main-map-station-health{margin:12px 0 0;padding:13px 14px;border:1px solid var(--card-border,rgba(148,163,184,.22));border-radius:15px;background:var(--card-bg,rgba(255,255,255,.82));box-shadow:0 5px 18px rgba(15,23,42,.06)}
 .main-map-station-health-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .main-map-station-health-head strong{font-size:13px;font-weight:900;color:var(--text-color)}
@@ -9680,19 +9662,6 @@ html[data-theme="dark"] .xuan-popup-v2 .station-popup-slide-title{color:#f8fafc!
                                 <span id="countyRepresentativeToggleState" class="wind-flow-path-toggle-state">隱藏</span>
                             </button>
                         </div>
-                        <div class="xuan-storm-filter-row" aria-label="雷雨即時追蹤">
-                            <div>
-                                <div class="xuan-storm-filter-label">⛈️ 雷雨即時追蹤</div>
-                                <div id="xuanStormNote" class="xuan-storm-filter-note">開啟後顯示中央氣象署雷達回波與近 3 小時閃電定位</div>
-                                <div class="xuan-lightning-window" id="xuanLightningWindow" aria-label="閃電定位時間範圍">
-                                    <button type="button" data-minutes="10" onclick="xuanSetLightningWindow(10)">近 10 分鐘</button>
-                                    <button type="button" data-minutes="30" onclick="xuanSetLightningWindow(30)">近 30 分鐘</button>
-                                    <button type="button" data-minutes="60" onclick="xuanSetLightningWindow(60)">近 1 小時</button>
-                                    <button type="button" data-minutes="180" class="active" onclick="xuanSetLightningWindow(180)">近 3 小時</button>
-                                </div>
-                            </div>
-                            <button type="button" id="xuanStormToggle" class="xuan-storm-filter-button" aria-pressed="false">啟動追蹤</button>
-                        </div>
                         <div class="temperature-card-filter-action" id="temperatureCardFilterAction" style="display:none;">
                             <button type="button" class="temperature-social-create-btn" id="createTemperatureSocialCard">
                                 <i class="fas fa-image" aria-hidden="true"></i> 製作氣溫圖卡
@@ -9766,7 +9735,6 @@ html[data-theme="dark"] .xuan-popup-v2 .station-popup-slide-title{color:#f8fafc!
                         <div class="map-immersive-switches">
                             <label class="map-immersive-switch" for="mapImmersiveValuesToggle"><span>測站數值標籤</span><input type="checkbox" id="mapImmersiveValuesToggle" onchange="setMapValueLabelsEnabled(this.checked)"></label>
                             <label class="map-immersive-switch" for="mapImmersiveBoundariesToggle"><span>縣市／鄉鎮界線</span><input type="checkbox" id="mapImmersiveBoundariesToggle" onchange="setMapBoundariesVisible(this.checked)"></label>
-                            <button type="button" class="map-immersive-switch" id="mapImmersiveStormToggle" onclick="toggleImmersiveStormLayer()"><span><i class="fas fa-cloud-bolt" style="color:#38bdf8;margin-right:7px;"></i>雷雨雷達與閃電追蹤</span><span id="mapImmersiveStormState">關閉</span></button>
                         </div>
                         <div class="map-immersive-tools-hint">圖層使用本站既有觀測資料與開關；不會更動測站圓點、資料來源或原有篩選設定。</div>
                     </div>
@@ -29383,109 +29351,6 @@ const popVal = getPopForStation(county, town);
 
             loadMainMapCountyBoundaries();
 
-            // Xuan Weather：雷雨即時追蹤圖層。按鈕放在「篩選」面板的各縣市主要代表站下方。
-            if (!window.__xuanStormTrackingInstalled) {
-                window.__xuanStormTrackingInstalled = true;
-                let xuanStormLightningLayer = L.layerGroup();
-                let xuanStormClusterLayer = L.layerGroup();
-                let xuanStormRadarLayer = null;
-                let xuanStormActive = false;
-                let xuanStormRadarTimer = null;
-                let xuanLightningWindowMinutes = 180;
-
-                function xuanFormatStormTime(ts) {
-                    return new Date(ts).toLocaleString('zh-TW', {
-                        timeZone:'Asia/Taipei', month:'2-digit', day:'2-digit',
-                        hour:'2-digit', minute:'2-digit', hour12:false
-                    });
-                }
-                function xuanRenderMainMapStorm() {
-                    if (!xuanStormActive || !map) return;
-                    xuanStormLightningLayer.clearLayers();
-                    xuanStormClusterLayer.clearLayers();
-                    const rows = Array.isArray(window.__xuanLightningRows) ? window.__xuanLightningRows : [];
-                    const now = Date.now();
-                    const recent = rows.filter(r => Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lon)) &&
-                        Number(r.lat)>=20 && Number(r.lat)<=27 && Number(r.lon)>=118 && Number(r.lon)<=123 &&
-                        r.time && now-Number(r.time)<=xuanLightningWindowMinutes*60*1000 && now-Number(r.time)>=-5*60*1000);
-                    const bins = new Map();
-                    recent.forEach(r => {
-                        const key = `${Math.round(Number(r.lat)*5)/5},${Math.round(Number(r.lon)*5)/5}`;
-                        if (!bins.has(key)) bins.set(key,[]);
-                        bins.get(key).push(r);
-                        const age = Math.max(0,(now-Number(r.time))/60000);
-                        const color = age<=3?'#d73027':age<=6?'#ffe83d':age<=10?'#238636':'#1769c2';
-                        const marker = L.circleMarker([Number(r.lat),Number(r.lon)],{
-                            radius:age<=3?7:5.5,color:'#fff',weight:1.5,fillColor:color,fillOpacity:.98
-                        });
-                        marker.bindPopup(`<b>⚡ ${r.kind || '閃電'}</b><br>觀測時間：${xuanFormatStormTime(Number(r.time))}<br>座標：${Number(r.lat).toFixed(3)}, ${Number(r.lon).toFixed(3)}`);
-                        xuanStormLightningLayer.addLayer(marker);
-                    });
-                    bins.forEach(group => {
-                        if (group.length < 3) return;
-                        const lat = group.reduce((sum,r)=>sum+Number(r.lat),0)/group.length;
-                        const lon = group.reduce((sum,r)=>sum+Number(r.lon),0)/group.length;
-                        L.circle([lat,lon],{radius:9000,color:'#fb923c',weight:2,fillColor:'#f97316',fillOpacity:.16})
-                          .bindPopup(`⚡ 閃電較集中區<br>近 3 小時定位：${group.length} 筆`)
-                          .addTo(xuanStormClusterLayer);
-                    });
-                    if (!map.hasLayer(xuanStormClusterLayer)) xuanStormClusterLayer.addTo(map);
-                    if (!map.hasLayer(xuanStormLightningLayer)) xuanStormLightningLayer.addTo(map);
-                    const note = document.getElementById('xuanStormNote');
-                    if (note) note.textContent = `近 ${xuanLightningWindowMinutes>=60?`${xuanLightningWindowMinutes/60} 小時`:`${xuanLightningWindowMinutes} 分鐘`}閃電 ${recent.length} 筆｜集中區以同網格至少 3 筆定位計算；雷達時間依官方影像更新。`;
-                }
-                window.__xuanRenderMainMapStorm = xuanRenderMainMapStorm;
-                window.xuanSetLightningWindow = function(minutes){
-                    const value=Number(minutes);
-                    if(![10,30,60,180].includes(value)) return;
-                    xuanLightningWindowMinutes=value;
-                    document.querySelectorAll('#xuanLightningWindow button').forEach(button=>button.classList.toggle('active',Number(button.dataset.minutes)===value));
-                    if(xuanStormActive) xuanRenderMainMapStorm();
-                    else {
-                        const note=document.getElementById('xuanStormNote');
-                        if(note) note.textContent=`已選擇近 ${value>=60?`${value/60} 小時`:`${value} 分鐘`}閃電定位；啟動追蹤後顯示於地圖。`;
-                    }
-                };
-
-                function xuanRefreshMainRadar() {
-                    if (!xuanStormActive || !map) return;
-                    const url = 'https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/O-A0058-006.png?t='+Date.now();
-                    const bounds = [[20.50,118.00],[26.50,124.00]];
-                    if (xuanStormRadarLayer && map.hasLayer(xuanStormRadarLayer)) map.removeLayer(xuanStormRadarLayer);
-                    xuanStormRadarLayer = L.imageOverlay(url,bounds,{opacity:.90,interactive:false,zIndex:450});
-                    xuanStormRadarLayer.addTo(map);
-                    xuanRenderMainMapStorm();
-                }
-                function xuanToggleStorm() {
-                    xuanStormActive = !xuanStormActive;
-                    const button = document.getElementById('xuanStormToggle');
-                    const note = document.getElementById('xuanStormNote');
-                    if (button) {
-                        button.textContent = xuanStormActive ? '⛈️ 雷雨追蹤：開啟' : '⛈️ 雷雨追蹤：關閉';
-                        button.classList.toggle('active',xuanStormActive);
-                        button.setAttribute('aria-pressed',String(xuanStormActive));
-                    }
-                    if (xuanStormActive) {
-                        xuanRefreshMainRadar();
-                        if (xuanStormRadarTimer) clearInterval(xuanStormRadarTimer);
-                        xuanStormRadarTimer = setInterval(xuanRefreshMainRadar,5*60*1000);
-                        if (typeof window.xuanLoadLightningData === 'function') window.xuanLoadLightningData();
-                        if (note) note.textContent = '正在載入官方雷達與閃電資料…';
-                    } else {
-                        if (xuanStormRadarTimer) clearInterval(xuanStormRadarTimer);
-                        xuanStormRadarTimer = null;
-                        [xuanStormRadarLayer,xuanStormLightningLayer,xuanStormClusterLayer].forEach(layer=>{
-                            if (layer && map.hasLayer(layer)) map.removeLayer(layer);
-                        });
-                        xuanStormRadarLayer = null;
-                        if (note) note.textContent = '雷雨追蹤已關閉。';
-                    }
-                }
-                document.getElementById('xuanStormToggle')?.addEventListener('click',xuanToggleStorm);
-                document.getElementById('xuanStormToggle')?.addEventListener('click',()=>window.setTimeout(syncMapImmersiveTools,80));
-                window.addEventListener('resize',()=>{ if (xuanStormActive) xuanRenderMainMapStorm(); });
-            }
-
             // 只在「標籤顯示狀態」跨過 zoom 10 時重繪一次；
             // 避免每一次縮放都清空／重建全部測站圓點，讓地圖拖曳與縮放更流暢。
             let markerLabelState = map.getZoom() >= 10;
@@ -29748,11 +29613,8 @@ const popVal = getPopForStation(county, town);
         function syncMapImmersiveTools(){
             const values=document.getElementById('mapImmersiveValuesToggle');
             const boundaries=document.getElementById('mapImmersiveBoundariesToggle');
-            const storm=document.getElementById('xuanStormToggle');
-            const stormState=document.getElementById('mapImmersiveStormState');
             if(values) values.checked=!!mapValueLabelsEnabled;
             if(boundaries) boundaries.checked=!!mapBoundariesVisible;
-            if(stormState) stormState.textContent=storm?.getAttribute('aria-pressed')==='true'?'開啟':'關閉';
         }
         function toggleMapImmersiveTools(event){
             if(event){event.preventDefault();event.stopPropagation();}
@@ -29762,10 +29624,6 @@ const popVal = getPopForStation(county, town);
             const opened=root.classList.toggle('open');
             button.setAttribute('aria-expanded',opened?'true':'false');
             if(opened) syncMapImmersiveTools();
-        }
-        function toggleImmersiveStormLayer(){
-            document.getElementById('xuanStormToggle')?.click();
-            window.setTimeout(syncMapImmersiveTools,80);
         }
         document.addEventListener('click',function(event){
             const root=document.getElementById('mapImmersiveTools');
