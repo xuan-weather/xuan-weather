@@ -29398,10 +29398,11 @@ const popVal = getPopForStation(county, town);
             map.on('zoomend', () => {
                 if (!mapInitialized || !currentMarkersLayer) return;
                 const nextLabelState = map.getZoom() >= 10;
-                if (nextLabelState !== markerLabelState) {
-                    markerLabelState = nextLabelState;
-                    renderMapMarkers();
-                }
+                const labelThresholdChanged = nextLabelState !== markerLabelState;
+                markerLabelState = nextLabelState;
+                // 勾選圓點內數值時，每次縮放完成都重繪測站圖示，讓圓點與字體跟著地圖比例變化；
+                // 未勾選時維持原本只在標籤門檻改變才重繪的行為。
+                if (labelThresholdChanged || mapStationDotValuesEnabled) renderMapMarkers();
             });
             
             const LegendControl = L.Control.extend({
@@ -29729,6 +29730,17 @@ const popVal = getPopForStation(county, town);
         function syncMapStationDotValuesToggle(){
             const toggle=document.getElementById("mapStationDotValuesToggle");
             if(toggle) toggle.checked=!!mapStationDotValuesEnabled;
+        }
+        // 開啟圓點內數值時，依 Leaflet 縮放層級動態調整尺寸。
+        // 中間倍率由原先 28px 縮小一號；縮小地圖時同步縮小，放大時逐步放大。
+        function getMapStationDotValueSize(){
+            if(!mapStationDotValuesEnabled) return 14;
+            const zoom = map && typeof map.getZoom === "function" ? map.getZoom() : 8;
+            return Math.max(20, Math.min(30, Math.round(24 + (zoom - 8) * 2)));
+        }
+        function getMapStationDotValueFontSize(value, size){
+            const digits = String(Math.round(Number(value))).length;
+            return Math.max(8, Math.round(size * (digits >= 3 ? 0.34 : 0.42)));
         }
         function setMapStationDotValuesEnabled(enabled){
             mapStationDotValuesEnabled=!!enabled;
@@ -30341,7 +30353,7 @@ const popVal = getPopForStation(county, town);
                 const color = getAqiMapColor(aqi);
                 const displayVal = String(Math.round(aqi));
                 const showInsideValue = false; // AQI 不加入圓點內數值功能
-                const markerSize = showInsideValue ? 28 : 14;
+                const markerSize = showInsideValue ? getMapStationDotValueSize() : 14;
                 const showLabel = shouldShowMapValueLabels() && !mapStationDotValuesEnabled;
 
                 // 與全台觀測地圖一致：開啟數值時放大至 34×34px，整數置中顯示。
@@ -32459,7 +32471,7 @@ const popVal = getPopForStation(county, town);
                     // 只調整測站圓點外觀，不更動資料、測站座標或其他圖層邏輯。
                     const showInsideValue = mapStationDotValuesEnabled && currentMapMode !== 'pop' && currentMapMode !== 'aqi' && Number.isFinite(Number(val));
                     const roundedInsideValue = showInsideValue ? String(Math.round(Number(val))) : '';
-                    const markerSize = showInsideValue ? 28 : 14;
+                    const markerSize = showInsideValue ? getMapStationDotValueSize() : 14;
                     const markerBorder = 2;
                     const markerShadow = '0 0 6px rgba(0,0,0,0.4)';
                     const mapValueTextColor = mainMapCurrentStyle === 'white' ? '#263445' : '#fff';
@@ -32467,7 +32479,7 @@ const popVal = getPopForStation(county, town);
                         ? '0 1px 1px rgba(255,255,255,0.95)'
                         : '1px 1px 2px rgba(0,0,0,0.8)';
                     let iconHtml = `<div style="background-color: ${color}; width: ${markerSize}px; height: ${markerSize}px; border-radius: 50%; border: ${markerBorder}px solid white; box-shadow: ${markerShadow}; display: flex; align-items: center; justify-content: center; position: relative; box-sizing: border-box;">`;
-                    if (showInsideValue) iconHtml += '<span style="font-size:'+(roundedInsideValue.length>=3?9:11)+'px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.95);white-space:nowrap;">'+roundedInsideValue+'</span>';
+                    if (showInsideValue) iconHtml += '<span style="font-size:'+getMapStationDotValueFontSize(roundedInsideValue, markerSize)+'px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.95);white-space:nowrap;">'+roundedInsideValue+'</span>';
                     if (showLabel) {
                         iconHtml += `<div style="position: absolute; top: ${markerSize + 2}px; white-space: nowrap; font-size: 11px; font-weight: 700; color: ${mapValueTextColor}; text-shadow: ${mapValueTextShadow}; background: transparent; border: none; padding: 0;">${displayVal}</div>`;
                     }
@@ -32493,7 +32505,8 @@ const popVal = getPopForStation(county, town);
                         const flowSpeedLabel = showLabel
                             ? `<span class="wind-flow-speed-label">${Number.isFinite(Number(flowMetricValue)) ? Number(flowMetricValue).toFixed(1) : '--'}</span>`
                             : '';
-                        const flowInsideValue = mapStationDotValuesEnabled && Number.isFinite(Number(flowMetricValue)) ? '<span class="wind-flow-inside-value">'+Math.round(Number(flowMetricValue))+'</span>' : '';
+                        const flowDotSize = mapStationDotValuesEnabled ? getMapStationDotValueSize() : 24;
+                        const flowInsideValue = mapStationDotValuesEnabled && Number.isFinite(Number(flowMetricValue)) ? '<span class="wind-flow-inside-value" style="top:'+(Math.round(flowDotSize*0.58))+'px;font-size:'+getMapStationDotValueFontSize(flowMetricValue,flowDotSize)+'px;">'+Math.round(Number(flowMetricValue))+'</span>' : '';
                         iconHtml = `<div class="wind-flow-marker-content" title="${hasDirection ? `風向 ${getWindDirectionText(data.windDir)}；${flowMetricName} ${Number.isFinite(Number(flowMetricValue)) ? Number(flowMetricValue).toFixed(1) : '--'} m/s` : '目前沒有有效風向資料'}"><span class="wind-flow-arrow-wrap"><span class="wind-flow-arrow ${hasDirection ? '' : 'no-direction'}" style="transform:translate(-50%,-50%) rotate(${arrowRotation}deg);position:absolute;left:50%;top:50%;color:${arrowColor}">${arrowGlyph}</span></span>${flowInsideValue}${flowSpeedLabel}</div>`;
                         markerClassName = 'custom-station-marker wind-flow-station-marker';
                         /* Leaflet 圖示盒及錨點同為 24px 中心；風速文字只在盒內向下顯示，不參與錨點計算。 */
@@ -32595,11 +32608,11 @@ const popVal = getPopForStation(county, town);
                     const displayVal = rainValue === 0 ? '0' : rainValue.toFixed(1);
                     const roundedRainValue = String(Math.round(rainValue));
                     const showInsideValue = mapStationDotValuesEnabled;
-                    const rainDotSize = showInsideValue ? 28 : 14;
+                    const rainDotSize = showInsideValue ? getMapStationDotValueSize() : 14;
                     const rainColor = currentMapMode === 'rain' ? getRainColor(rainValue) : getRainAccumulatedColor(rainValue);
 
                     let rainOnlyIconHtml = `<div style="background-color:${rainColor};width:${rainDotSize}px;height:${rainDotSize}px;border-radius:50%;border:2px solid white;box-shadow:0 0 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;position:relative;">`;
-                    if (showInsideValue) rainOnlyIconHtml += '<span style="font-size:'+(roundedRainValue.length>=3?9:11)+'px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.95);">'+roundedRainValue+'</span>';
+                    if (showInsideValue) rainOnlyIconHtml += '<span style="font-size:'+getMapStationDotValueFontSize(roundedRainValue, rainDotSize)+'px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.95);">'+roundedRainValue+'</span>';
                     if (showLabel) rainOnlyIconHtml += `<div style="position:absolute;top:${rainDotSize+2}px;white-space:nowrap;font-size:11px;font-weight:700;color:#fff;text-shadow:1px 1px 2px rgba(0,0,0,.8);background:transparent;border:0;padding:0;">${displayVal}</div>`;
                     rainOnlyIconHtml += `</div>`;
 
