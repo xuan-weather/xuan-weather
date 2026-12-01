@@ -1,0 +1,46 @@
+name: One-time move weekly township forecast cards
+on:
+  push:
+    paths:
+      - ".github/workflows/one-time-move-weekly-township-cards.yml"
+permissions:
+  contents: write
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Move weekly forecast cards below 24-hour forecast
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const file = 'index.html';
+          let html = fs.readFileSync(file, 'utf8');
+          const bytes = Buffer.from(html, 'utf8');
+          const blobSha = crypto.createHash('sha1')
+            .update(Buffer.concat([Buffer.from('blob ' + bytes.length + '\0'), bytes]))
+            .digest('hex');
+          const expectedSha = '3e1d6da9bec046db233ae590a82263457552c1f3';
+          if (blobSha !== expectedSha) {
+            throw new Error('index.html 已有其他更新，停止套用以避免覆蓋。實際 SHA: ' + blobSha);
+          }
+          const weeklyCards = '                <div id="weeklyForecastScroller" class="weekly-forecast-scroller" aria-label="未來一週天氣預報"></div>\n';
+          const hourlyEnd = '                    <div class="county-hourly-foot">資料以所選鄉鎮的中央氣象署短期預報為準；官方預報時點之間的溫度、體感、濕度及風速僅作時間內插呈現，非額外觀測值。未提供的欄位顯示「—」。</div>\n                </section>\n\n                <section class="firecloud-forecast-card"';
+          const count = html.split(weeklyCards).length - 1;
+          const anchorCount = html.split(hourlyEnd).length - 1;
+          if (count !== 1) throw new Error('週預報卡片容器預期 1 個，實際 ' + count);
+          if (anchorCount !== 1) throw new Error('24 小時預報結尾錨點預期 1 個，實際 ' + anchorCount);
+          html = html.replace(weeklyCards, '');
+          html = html.replace(hourlyEnd, hourlyEnd.replace('\n\n                <section class="firecloud-forecast-card"', '\n\n' + weeklyCards + '\n                <section class="firecloud-forecast-card"'));
+          fs.writeFileSync(file, html, 'utf8');
+          NODE
+          git rm .github/workflows/one-time-move-weekly-township-cards.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "ui: move weekly township forecast cards below hourly forecast"
+          git push origin HEAD:main
