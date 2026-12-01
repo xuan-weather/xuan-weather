@@ -18711,7 +18711,7 @@ async function fetchAllStationData(isManualRefresh = false, callback = null, pre
             if (!Number.isFinite(rainValue) || !mapFilterPass(rainValue)) return;
             const rainText = `${rainValue.toFixed(1)} mm`;
             const rainColor = getRainColor(rainValue);
-            const showLabel = shouldShowMapValueLabels();
+            const showLabel = shouldShowMapValueLabels() && !mapStationDotValuesEnabled;
             const displayVal = Number.isFinite(rainValue) ? rainValue.toFixed(1) : '--';
 
             let specialIconHtml = `<div style="background-color:${rainColor};width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 0 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;position:relative;">`;
@@ -30341,7 +30341,7 @@ const popVal = getPopForStation(county, town);
                 const color = getAqiMapColor(aqi);
                 const displayVal = String(Math.round(aqi));
                 const markerSize = 14;
-                const showLabel = shouldShowMapValueLabels();
+                const showLabel = shouldShowMapValueLabels() && !mapStationDotValuesEnabled;
 
                 // 與其他地圖測站完全相同：14×14px 圓點，數值顯示在圓點下方。
                 let iconHtml = `<div style="position:relative;width:${markerSize}px;height:${markerSize}px;overflow:visible;"><div style="background-color:${color};width:${markerSize}px;height:${markerSize}px;border-radius:50%;border:2px solid white;box-shadow:0 0 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;position:relative;">${showInsideValue ? `<span style="font-size:${displayVal.length>=3?8:10}px;font-weight:900;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.95);">${displayVal}</span>` : ''} </div>`
@@ -32326,7 +32326,7 @@ const popVal = getPopForStation(county, town);
                     renderedKeys.add(record.geocode);
                     const val = Number(record.pop);
                     if (!Number.isFinite(val) || !mapFilterPass(val)) return;
-                    const showLabel = shouldShowMapValueLabels();
+                    const showLabel = shouldShowMapValueLabels() && !mapStationDotValuesEnabled;
                     const displayVal = String(Math.round(val));
                     const showInsideValue = mapStationDotValuesEnabled;
                     const dotSize = showInsideValue ? 26 : 14;
@@ -32445,7 +32445,7 @@ const popVal = getPopForStation(county, town);
 
                     const currentZoom = map.getZoom();
                     // 初始地圖層級為 8，放大 2 次即 zoom >= 10
-                    const showLabel = mapValueLabelsEnabled && currentZoom >= 10;
+                    const showLabel = mapValueLabelsEnabled && currentZoom >= 10 && !mapStationDotValuesEnabled;
                     const displayVal = !isNaN(val)
                         ? (currentMapMode === 'aqi' || currentMapMode === 'pop' || currentMapMode === 'humidity'
                             ? String(Math.round(Number(val)))
@@ -32590,7 +32590,7 @@ const popVal = getPopForStation(county, town);
                     const town = String(rainStation?.GeoInfo?.TownName || '');
                     const name = String(rainStation?.StationName || rainStation?.StationId || '雨量測站');
                     const currentZoom = map.getZoom();
-                    const showLabel = mapValueLabelsEnabled && currentZoom >= 10;
+                    const showLabel = mapValueLabelsEnabled && currentZoom >= 10 && !mapStationDotValuesEnabled;
                     const displayVal = rainValue === 0 ? '0' : rainValue.toFixed(1);
                     const roundedRainValue = String(Math.round(rainValue));
                     const showInsideValue = mapStationDotValuesEnabled;
