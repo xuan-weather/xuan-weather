@@ -28668,7 +28668,7 @@ const popVal = getPopForStation(county, town);
         // 縮放至地方尺度時自動隱藏，避免干擾測站與行政區資訊。
         function syncMainMapGeographicLabels(){
             if(!map) return;
-            const shouldShow = mainMapCurrentStyle === 'white' && map.getZoom() <= 7.5;
+            const shouldShow = mainMapCurrentStyle === 'white';
             if(shouldShow){
                 if(!mainMapGeographicLabels){
                     if(!map.getPane('mainMapGeographicLabelsPane')) map.createPane('mainMapGeographicLabelsPane');
