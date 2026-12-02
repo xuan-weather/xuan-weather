@@ -29,7 +29,7 @@ jobs:
               "todayMountainLowTempTop10ToggleRow",
           ]
           for element_id in ids:
-              pattern = re.compile(r'<div\\s+id="' + re.escape(element_id) + r'"[^>]*>.*?</div>\\s*', re.S)
+              pattern = re.compile(r'<div\s+id="' + re.escape(element_id) + r'"[^>]*>.*?</div>\s*', re.S)
               s, count = pattern.subn("", s)
               if count != 1:
                   raise SystemExit(f"Safety check failed for {element_id}: expected 1 removal, got {count}")
