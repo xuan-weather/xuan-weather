@@ -30711,6 +30711,10 @@ const popVal = getPopForStation(county, town);
             const referencePoint=cwaTemperatureHistoryLoaded
                 ? getStationTemperatureAtReferenceTime(reference.station,extremeTime,6*60*1000)
                 : null;
+            if(cwaTemperatureHistoryLoaded&&!referencePoint){
+                todayTemperatureExtremeReferenceTime=NaN;
+                return;
+            }
             const targetTime=referencePoint?referencePoint.ts:extremeTime;
             todayTemperatureExtremeReferenceTime=targetTime;
 
