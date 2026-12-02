@@ -17125,28 +17125,37 @@ function japanAmedasMapTempColor(v){
             return `${hours}:${minutes}`;
         }
         
-        // 氣溫測站有效性檢查：排除缺值、儀器故障及儀器調校狀態。
-        // CWA 常見缺值代碼 X、-99、-98 不可視為有效氣溫；
-        // 同時檢查可能出現於測站／氣象要素狀態欄位的故障與調校文字。
-        function hasInvalidTemperatureObservation(station, parsedData) {
-            // 只依氣溫數值與氣溫專屬品質狀態判斷，不讓一般天氣描述隱藏測站。
-            if (!Number.isFinite(Number(parsedData?.temp))) return true;
+        // 氣溫儀器狀態檢查：故障、調校、校正、維護或缺值代碼時，不繪製溫差測站。
+        // 只檢查氣溫專屬欄位，避免一般天氣描述或其他要素狀態誤藏測站。
+        function hasTemperatureInstrumentIssue(station) {
             const we = station?.WeatherElement || {};
             const rawTemperature = we.AirTemperature ?? we.TEMP;
             const rawText = rawTemperature == null ? '' : String(rawTemperature).trim();
             if (/^(?:x|-99(?:\.0+)?|-98(?:\.0+)?|--|無資料|缺測)$/i.test(rawText)) return true;
-            const temperatureStatusValues = [
+
+            const statusValues = [
                 we.AirTemperatureStatus, we.TemperatureStatus, we.TempStatus,
                 we.AirTemperatureQuality, we.TemperatureQuality,
+                we.AirTemperature?.Status, we.AirTemperature?.status,
+                we.AirTemperature?.Quality, we.AirTemperature?.quality,
                 station?.AirTemperatureStatus, station?.TemperatureStatus, station?.TempStatus
             ];
-            return temperatureStatusValues.some(value => {
-                if (value === undefined || value === null) return false;
-                const status = String(value).trim();
-                if (!status) return false;
-                return /^(?:x|-99(?:\.0+)?|-98(?:\.0+)?)$/i.test(status) ||
-                    /氣溫.{0,8}(?:儀器)?(?:故障|調校|校正|維護)|(?:temperature|air.?temperature).{0,20}(?:fault|calibrat|invalid)/i.test(status);
-            });
+            const statusText = statusValues.flatMap(value => {
+                if (value === undefined || value === null) return [];
+                if (typeof value === 'object') {
+                    return ['Status','status','Quality','quality','Message','message','Description','description','Value','value']
+                        .map(key => value?.[key]).filter(item => item !== undefined && item !== null).map(String);
+                }
+                return [String(value)];
+            }).join(' ').trim();
+            if (!statusText) return false;
+            return /^(?:x|-99(?:\.0+)?|-98(?:\.0+)?)$/i.test(statusText) ||
+                /(?:氣溫|溫度).{0,12}(?:儀器)?(?:故障|調校|校正|維護|檢修|停測)|儀器.{0,8}(?:故障|調校|校正|維護|檢修)|(?:temperature|air.?temperature).{0,24}(?:fault|calibrat|maintenance|invalid)/i.test(statusText);
+        }
+
+        function hasInvalidTemperatureObservation(station, parsedData) {
+            if (!Number.isFinite(Number(parsedData?.temp))) return true;
+            return hasTemperatureInstrumentIssue(station);
         }
 
         function parseStationElement(station) {
@@ -32362,8 +32371,13 @@ const popVal = getPopForStation(county, town);
                     const dailyExtremeStation = dailyExtremeStationById.get(stationIdForRange) || station;
                     const dailyTemperatureRange = currentMapMode === 'tempRange'
                         ? getCwaTodayTemperatureRange(dailyExtremeStation) : NaN;
-                    // 溫差資料缺漏或尚未完整時先隱藏測站；資料有效後依溫差數值顯示彩色圓點。
-                    if (currentMapMode === 'tempRange' && !Number.isFinite(dailyTemperatureRange)) return;
+                    // 溫差模式只顯示有完整今日高低溫資料、且氣溫儀器狀態正常的測站。
+                    // 儀器故障、儀器調校、缺測代碼或沒有有效溫差時直接隱藏，不顯示灰點。
+                    if (currentMapMode === 'tempRange' && (
+                        !Number.isFinite(dailyTemperatureRange) ||
+                        hasTemperatureInstrumentIssue(station) ||
+                        hasTemperatureInstrumentIssue(dailyExtremeStation)
+                    )) return;
                     // 溫差資料尚未完整時仍保留測站位置，以中性灰點表示；
                     // 不虛構溫差值，也不因極值時間欄位暫缺而整站消失。
                     // 氣溫地圖只顯示有有效氣溫、且儀器狀態正常的測站。
