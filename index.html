@@ -30672,7 +30672,7 @@ const popVal = getPopForStation(county, town);
             ranked.sort((a,b)=>rankKind==='high'?b.value-a.value:a.value-b.value);
             return ranked[0]||null;
         }
-        function getStationTemperatureAtReferenceTime(station,targetTime){
+        function getStationTemperatureAtReferenceTime(station,targetTime,maxDistance=90000){
             const id=String(station?.StationId??'').trim();
             const nameKey=normalizeStationKey(String(station?.StationName||''));
             const remote=(id&&cwaTemperatureHistoryRemoteCache.get(id))||
@@ -30684,8 +30684,8 @@ const popVal = getPopForStation(county, town);
                 const ts=Number(point?.ts),temp=Number(point?.temp);
                 if(!Number.isFinite(ts)||!Number.isFinite(temp)||temp<=-50||temp>=60||temp===0)return;
                 const distance=Math.abs(ts-targetTime);
-                // 歷史檔為 10 分鐘一筆，僅接受同一個觀測時段（最多相差 6 分鐘）。
-                if(distance>6*60*1000||distance>=bestDistance)return;
+                // 全台站點必須對齊同一個歷史時間戳；僅容許資料時間格式的微小秒差。
+                if(distance>maxDistance||distance>=bestDistance)return;
                 best={ts,temp:Number(temp.toFixed(1))};
                 bestDistance=distance;
             };
@@ -30701,11 +30701,17 @@ const popVal = getPopForStation(county, town);
             if(!rankKind)return;
 
             const reference=getTodayTemperatureExtremeReferenceEntry(rankKind);
-            const targetTime=Number(reference?.observationTime);
-            if(!Number.isFinite(targetTime)){
+            const extremeTime=Number(reference?.observationTime);
+            if(!reference||!Number.isFinite(extremeTime)){
                 todayTemperatureExtremeReferenceTime=NaN;
                 return;
             }
+            // 先用排行第 1 名測站找到最接近極值發生時間的 10 分鐘歷史觀測，
+            // 再以該筆實際資料時間戳作為全台唯一時間基準，避免各站各自取不同時刻。
+            const referencePoint=cwaTemperatureHistoryLoaded
+                ? getStationTemperatureAtReferenceTime(reference.station,extremeTime,6*60*1000)
+                : null;
+            const targetTime=referencePoint?referencePoint.ts:extremeTime;
             todayTemperatureExtremeReferenceTime=targetTime;
 
             // 歷史 JSON 尚未載入時先隱藏所有即時圓點，載入完成後再一次重繪全台同時刻資料。
