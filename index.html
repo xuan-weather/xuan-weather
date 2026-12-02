@@ -30672,19 +30672,27 @@ const popVal = getPopForStation(county, town);
             ranked.sort((a,b)=>rankKind==='high'?b.value-a.value:a.value-b.value);
             return ranked[0]||null;
         }
-        function getStationTemperatureAtReferenceTime(station,targetTime,maxDistance=90000){
+        function getStationTemperatureAtReferenceTime(station,targetTime,maxDistance=6*60*1000){
             const id=String(station?.StationId??'').trim();
             const nameKey=normalizeStationKey(String(station?.StationName||''));
-            const remote=(id&&cwaTemperatureHistoryRemoteCache.get(id))||
-                (nameKey&&cwaTemperatureHistoryRemoteNameCache.get(nameKey))||[];
+            // 有些歷史 JSON 以別名／站名收錄，ID 對應不到或是空陣列時必須再試站名，
+            // 否則明明有歷史資料的測站會被誤判成缺值。
+            const remoteById=id?cwaTemperatureHistoryRemoteCache.get(id):null;
+            const remoteByName=nameKey?cwaTemperatureHistoryRemoteNameCache.get(nameKey):null;
+            const remote=Array.isArray(remoteById)&&remoteById.length
+                ?remoteById
+                :(Array.isArray(remoteByName)?remoteByName:[]);
             const localId=getStationHistoryId(station);
             const local=Array.isArray(stationHistoryCache?.[localId])?stationHistoryCache[localId]:[];
             let best=null,bestDistance=Infinity;
             const consider=point=>{
+                if(point?.temp===null||point?.temp===undefined||point?.temp==='')return;
                 const ts=Number(point?.ts),temp=Number(point?.temp);
-                if(!Number.isFinite(ts)||!Number.isFinite(temp)||temp<=-50||temp>=60||temp===0)return;
+                if(!Number.isFinite(ts)||!Number.isFinite(temp)||temp<=-50||temp>=60)return;
                 const distance=Math.abs(ts-targetTime);
-                // 全台站點必須對齊同一個歷史時間戳；僅容許資料時間格式的微小秒差。
+                // CWA 歷史以 10 分鐘為間隔，各站回報秒數不完全一致。
+                // 容許同一 10 分鐘時段前後 6 分鐘內的最近有效觀測，仍以同一基準時刻配對，
+                // 不再因 90 秒的過窄條件漏掉大量測站；0°C 是有效氣溫，不視為缺值。
                 if(distance>maxDistance||distance>=bestDistance)return;
                 best={ts,temp:Number(temp.toFixed(1))};
                 bestDistance=distance;
