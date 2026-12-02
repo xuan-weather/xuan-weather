@@ -32423,7 +32423,7 @@ const popVal = getPopForStation(county, town);
                     )) return;
                     // 氣溫地圖只顯示有有效氣溫、且儀器狀態正常的測站。
                     // 缺值、儀器故障及儀器調校站不繪製灰色圓點；其他圖層不受影響。
-                    if (currentMapMode === 'temp' && hasInvalidTemperatureObservation(station, data)) return;
+                    if (currentMapMode === 'temp' && hasInvalidTemperatureObservation(station, data) && !todayTemperatureExtremeMarkerOverrides.has(String(station?.StationId ?? '').trim())) return;
                     const apparentTemperature = currentMapMode === 'apparent'
                         ? calculateObservedApparentTemperature(station, data) : NaN;
                     if (currentMapMode === 'apparent' && !Number.isFinite(apparentTemperature)) return;
