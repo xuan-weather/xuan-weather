@@ -32378,8 +32378,6 @@ const popVal = getPopForStation(county, town);
                         hasTemperatureInstrumentIssue(station) ||
                         hasTemperatureInstrumentIssue(dailyExtremeStation)
                     )) return;
-                    // 溫差資料尚未完整時仍保留測站位置，以中性灰點表示；
-                    // 不虛構溫差值，也不因極值時間欄位暫缺而整站消失。
                     // 氣溫地圖只顯示有有效氣溫、且儀器狀態正常的測站。
                     // 缺值、儀器故障及儀器調校站不繪製灰色圓點；其他圖層不受影響。
                     if (currentMapMode === 'temp' && hasInvalidTemperatureObservation(station, data)) return;
