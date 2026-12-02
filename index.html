@@ -8245,6 +8245,72 @@ html[data-theme="dark"] .xuan-popup-v2 .station-popup-slide-title{color:#f8fafc!
 @media(min-width:720px){.county-forecast-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:360px){.county-forecast-grid{gap:8px}.county-weather-card{padding:11px 7px}.county-weather-temps{font-size:14px}}
 </style>
+
+<style id="map-dark-theme-controls">
+/* 地圖深色模式：只調整圖例與操作控制面板外觀，不更動色階、測站或資料圖層。 */
+[data-theme="dark"] .custom-vertical-legend{
+  background:rgba(8,20,34,.94)!important;
+  border-color:rgba(56,189,248,.30)!important;
+  color:#e2e8f0!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.42),0 0 0 1px rgba(56,189,248,.05)!important;
+}
+[data-theme="dark"] .custom-vertical-legend .legend-header-title{
+  color:#67e8f9!important;
+  border-bottom-color:rgba(56,189,248,.22)!important;
+}
+[data-theme="dark"] .custom-vertical-legend .legend-labels-list{
+  color:#e2e8f0!important;
+}
+[data-theme="dark"] .custom-vertical-legend .legend-collapse-toggle{
+  background:rgba(30,64,85,.72)!important;
+  border-color:rgba(56,189,248,.28)!important;
+  color:#e2e8f0!important;
+}
+[data-theme="dark"] .map-filter-control{
+  background:rgba(8,25,42,.92)!important;
+  border-color:rgba(56,189,248,.28)!important;
+  box-shadow:0 6px 18px rgba(0,0,0,.28)!important;
+}
+[data-theme="dark"] .map-filter-icon-btn{
+  flex:0 0 42px!important;
+  width:42px!important;
+  height:42px!important;
+  border:1px solid rgba(56,189,248,.38)!important;
+  border-radius:13px!important;
+  background:rgba(8,25,42,.96)!important;
+  color:#22d3ee!important;
+  box-shadow:0 5px 16px rgba(0,0,0,.30)!important;
+}
+[data-theme="dark"] .map-filter-icon-btn:hover,
+[data-theme="dark"] .map-filter-icon-btn[aria-expanded="true"]{
+  background:rgba(8,47,73,.98)!important;
+  border-color:rgba(34,211,238,.62)!important;
+  color:#67e8f9!important;
+}
+[data-theme="dark"] .map-layer-switcher-toggle{
+  background:rgba(8,25,42,.96)!important;
+  border-color:rgba(56,189,248,.42)!important;
+  color:#e2e8f0!important;
+  box-shadow:0 6px 18px rgba(0,0,0,.34)!important;
+}
+[data-theme="dark"] .map-layer-switcher-toggle .map-layer-icon,
+[data-theme="dark"] .map-layer-switcher-toggle .map-layer-chevron{
+  color:#67e8f9!important;
+}
+[data-theme="dark"] .map-layer-switcher-menu{
+  background:rgba(8,20,34,.97)!important;
+  border-color:rgba(56,189,248,.24)!important;
+  box-shadow:0 12px 30px rgba(0,0,0,.42)!important;
+}
+[data-theme="dark"] .map-layer-switcher-menu button{
+  color:#e2e8f0!important;
+}
+[data-theme="dark"] .map-layer-switcher-menu button.active{
+  background:rgba(34,211,238,.15)!important;
+  color:#67e8f9!important;
+}
+</style>
+
 </head>
 <body>
 
