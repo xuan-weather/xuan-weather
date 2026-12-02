@@ -30627,6 +30627,44 @@ const popVal = getPopForStation(county, town);
         let todayTemperatureMarkerExtremeRankKind = null;
         let todayTemperatureExtremeHistoryLoadPending = false;
         let todayTemperatureExtremeReferenceTime = NaN;
+        // 小型 10 分鐘全台矩陣（862 站／24 小時）專供同時刻地圖使用，
+        // 避免逐站查詢大型 7 天歷史檔時，因各站回報時間差而只顯示少量圓點。
+        const CWA_TEMPERATURE_MAP_HISTORY_URL = new URL('data/history/temperature-map-10min.json', document.baseURI).href;
+        let cwaTemperatureMapHistoryPayload = null;
+        let cwaTemperatureMapHistoryFetchPromise = null;
+        async function preloadCwaTemperatureMapHistory(){
+            if(cwaTemperatureMapHistoryPayload)return cwaTemperatureMapHistoryPayload;
+            if(cwaTemperatureMapHistoryFetchPromise)return cwaTemperatureMapHistoryFetchPromise;
+            cwaTemperatureMapHistoryFetchPromise=(async()=>{
+                try{
+                    const response=await fetch(CWA_TEMPERATURE_MAP_HISTORY_URL,{cache:'no-store',headers:{'Accept':'application/json'}});
+                    if(!response.ok)throw new Error('HTTP '+response.status);
+                    const payload=await response.json();
+                    if(!Array.isArray(payload?.stationIds)||!Array.isArray(payload?.times))throw new Error('10 分鐘矩陣格式不正確');
+                    cwaTemperatureMapHistoryPayload=payload;
+                    return payload;
+                }catch(error){
+                    cwaTemperatureMapHistoryFetchPromise=null;
+                    console.warn('全台同時刻氣溫矩陣載入失敗：',error);
+                    throw error;
+                }
+            })();
+            return cwaTemperatureMapHistoryFetchPromise;
+        }
+        function getTemperatureMapHistorySnapshot(targetTime){
+            const rows=cwaTemperatureMapHistoryPayload?.times;
+            if(!Array.isArray(rows)||!Number.isFinite(Number(targetTime)))return null;
+            const todayKey=getTaiwanDateKey(targetTime);
+            let best=null,distance=Infinity;
+            rows.forEach(row=>{
+                const ts=Number(row?.ts);
+                if(!Number.isFinite(ts)||getTaiwanDateKey(ts)!==todayKey)return;
+                const d=Math.abs(ts-Number(targetTime));
+                if(d<distance){best=row;distance=d;}
+            });
+            // 基準時間附近若沒有當日 10 分鐘資料，不可用即時值代替。
+            return best&&distance<=10*60*1000?best:null;
+        }
         function syncTodayTemperatureMarkerExtremeMode(){
             const highOn=!!todayTemperatureTop10CalloutsEnabled.high;
             const lowlandOn=!!todayTemperatureTop10CalloutsEnabled.lowland;
@@ -30714,49 +30752,63 @@ const popVal = getPopForStation(county, town);
                 todayTemperatureExtremeReferenceTime=NaN;
                 return;
             }
-            // 先用排行第 1 名測站找到最接近極值發生時間的 10 分鐘歷史觀測，
-            // 再以該筆實際資料時間戳作為全台唯一時間基準，避免各站各自取不同時刻。
-            const referencePoint=cwaTemperatureHistoryLoaded
-                ? getStationTemperatureAtReferenceTime(reference.station,extremeTime,6*60*1000)
-                : null;
-            if(cwaTemperatureHistoryLoaded&&!referencePoint){
-                todayTemperatureExtremeReferenceTime=NaN;
-                return;
-            }
-            const targetTime=referencePoint?referencePoint.ts:extremeTime;
-            todayTemperatureExtremeReferenceTime=targetTime;
 
-            // 歷史 JSON 尚未載入時先隱藏所有即時圓點，載入完成後再一次重繪全台同時刻資料。
-            if(!cwaTemperatureHistoryLoaded){
+            // 先載入小型全台 10 分鐘矩陣，再選出排行第一名極值時間最近的「單一全台快照」。
+            // 載入期間不顯示即時氣溫圓點，避免混用不同時間的資料。
+            if(!cwaTemperatureMapHistoryPayload){
                 if(!todayTemperatureExtremeHistoryLoadPending){
                     todayTemperatureExtremeHistoryLoadPending=true;
-                    void preloadCwaTemperatureHistory().then(()=>{
+                    void preloadCwaTemperatureMapHistory().then(()=>{
                         todayTemperatureExtremeHistoryLoadPending=false;
                         if(currentMapMode==='temp'&&todayTemperatureMarkerExtremeRankKind&&mapInitialized)renderMapMarkers();
-                    }).catch(error=>{
+                    }).catch(()=>{
                         todayTemperatureExtremeHistoryLoadPending=false;
-                        console.warn('全台極值時刻氣溫歷史載入失敗：',error);
                     });
                 }
                 return;
             }
 
+            const snapshot=getTemperatureMapHistorySnapshot(extremeTime);
+            if(!snapshot||!Array.isArray(snapshot.values)){
+                todayTemperatureExtremeReferenceTime=NaN;
+                return;
+            }
+            const targetTime=Number(snapshot.ts);
+            todayTemperatureExtremeReferenceTime=targetTime;
+            const indexById=new Map(cwaTemperatureMapHistoryPayload.stationIds.map((id,index)=>[String(id).trim(),index]));
             const stations=Array.isArray(weatherStationData)?weatherStationData:[];
             const seen=new Set();
             stations.forEach(station=>{
                 const id=String(station?.StationId??'').trim();
                 if(!id||seen.has(id))return;
                 seen.add(id);
-                const point=getStationTemperatureAtReferenceTime(station,targetTime);
-                if(!point)return;
-                todayTemperatureExtremeMarkerOverrides.set(id,{
-                    value:point.temp,
-                    kind:todayTemperatureMarkerExtremeMode,
-                    referenceTime:targetTime,
-                    observationTime:point.ts,
-                    source:'CWA 10-minute history'
-                });
+                const index=indexById.get(id);
+                if(index!==undefined){
+                    const raw=snapshot.values[index];
+                    if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw))||Number(raw)<-50||Number(raw)>60)return;
+                    todayTemperatureExtremeMarkerOverrides.set(id,{
+                        value:Number(Number(raw).toFixed(1)),
+                        kind:todayTemperatureMarkerExtremeMode,
+                        referenceTime:targetTime,
+                        observationTime:targetTime,
+                        source:'CWA 10-minute full Taiwan snapshot'
+                    });
+                    return;
+                }
+                // 少數即時測站 ID 不在矩陣清單時，才以大型歷史檔同一時刻附近資料補位；
+                // 若矩陣內明確是 null，則尊重缺測，不拿目前氣溫或其他時段冒充。
+                if(cwaTemperatureHistoryLoaded){
+                    const point=getStationTemperatureAtReferenceTime(station,targetTime,6*60*1000);
+                    if(point)todayTemperatureExtremeMarkerOverrides.set(id,{
+                        value:point.temp,
+                        kind:todayTemperatureMarkerExtremeMode,
+                        referenceTime:targetTime,
+                        observationTime:point.ts,
+                        source:'CWA station history fallback'
+                    });
+                }
             });
+            console.info('全台同時刻歷史氣溫圓點：',todayTemperatureExtremeMarkerOverrides.size,'/',stations.length,'；時間：',new Date(targetTime).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}));
         }
         function toggleTodayHighTempTop10Callouts(){todayTemperatureTop10CalloutsEnabled.high=!todayTemperatureTop10CalloutsEnabled.high;if(todayTemperatureTop10CalloutsEnabled.high)todayTemperatureMarkerExtremeRankKind='high';syncTodayTemperatureMarkerExtremeMode();updateTodayHighTempTop10Callouts();if(mapInitialized)renderMapMarkers();}
         function toggleTodayLowlandLowTempTop10Callouts(){todayTemperatureTop10CalloutsEnabled.lowland=!todayTemperatureTop10CalloutsEnabled.lowland;if(todayTemperatureTop10CalloutsEnabled.lowland)todayTemperatureMarkerExtremeRankKind='lowland';syncTodayTemperatureMarkerExtremeMode();updateTodayLowlandLowTempTop10Callouts();if(mapInitialized)renderMapMarkers();}
@@ -32593,12 +32645,13 @@ const popVal = getPopForStation(county, town);
                         unit = 'm/s';
                     }
                     // 啟用今日極值排行時，全台所有測站統一使用排行第 1 名極值發生時刻的 10 分鐘歷史氣溫。
-                    if(currentMapMode==='temp'){
+                    if(currentMapMode==='temp'&&todayTemperatureMarkerExtremeMode){
                         const extremeOverride=todayTemperatureExtremeMarkerOverrides.get(String(station?.StationId??'').trim());
-                        if(extremeOverride&&Number.isFinite(Number(extremeOverride.value))){
-                            val=Number(extremeOverride.value);
-                            color=getTempColor(val);
-                        }
+                        // 極值模式只顯示同一歷史快照中有有效氣溫的測站；
+                        // 沒有該時刻資料就隱藏，絕不回退目前即時觀測值。
+                        if(!extremeOverride||!Number.isFinite(Number(extremeOverride.value)))return;
+                        val=Number(extremeOverride.value);
+                        color=getTempColor(val);
                     }
 
                     // 全台地圖快速篩選：風場流向沿用陣風門檻，依陣風值篩選；
