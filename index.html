@@ -30618,9 +30618,51 @@ const popVal = getPopForStation(county, town);
         // 三組標註圖層各自獨立開關，不影響原本目前值排行及測站圓點。
         const todayTemperatureTop10CalloutLayers = {high:null,lowland:null,mountain:null};
         const todayTemperatureTop10CalloutsEnabled = {high:false,lowland:false,mountain:false};
-        function toggleTodayHighTempTop10Callouts(){todayTemperatureTop10CalloutsEnabled.high=!todayTemperatureTop10CalloutsEnabled.high;updateTodayHighTempTop10Callouts();}
-        function toggleTodayLowlandLowTempTop10Callouts(){todayTemperatureTop10CalloutsEnabled.lowland=!todayTemperatureTop10CalloutsEnabled.lowland;updateTodayLowlandLowTempTop10Callouts();}
-        function toggleTodayMountainLowTempTop10Callouts(){todayTemperatureTop10CalloutsEnabled.mountain=!todayTemperatureTop10CalloutsEnabled.mountain;updateTodayMountainLowTempTop10Callouts();}
+        // 今日極值前 10 名開啟時，將入選測站圓點及放大後數字同步切換為「極值發生時」的溫度。
+        // 只覆寫地圖顯示值，不修改原始測站資料、即時排行或彈窗資料。
+        const todayTemperatureExtremeMarkerOverrides = new Map();
+        function refreshTodayTemperatureExtremeMarkerOverrides(){
+            todayTemperatureExtremeMarkerOverrides.clear();
+            if(currentMapMode!=='temp')return;
+            const configs=[
+                {kind:'high',extreme:'high',sort:(a,b)=>b.value-a.value},
+                {kind:'lowland',extreme:'low',sort:(a,b)=>a.value-b.value},
+                {kind:'mountain',extreme:'low',sort:(a,b)=>a.value-b.value}
+            ];
+            const byId=new Map();
+            const sources=[...(Array.isArray(weatherStationData)?weatherStationData:[]),...(Array.isArray(latestHourlyStationData)?latestHourlyStationData:[]),...(Array.isArray(latestRealtimeStationData)?latestRealtimeStationData:[])];
+            sources.forEach(st=>{
+                const id=String(st?.StationId??'').trim();if(!id)return;
+                const prev=byId.get(id);
+                if(!prev){byId.set(id,st);return;}
+                const a=getStationLatLon(prev),b=getStationLatLon(st);
+                if((!Number.isFinite(a.lat)||!Number.isFinite(a.lon))&&Number.isFinite(b.lat)&&Number.isFinite(b.lon))byId.set(id,st);
+            });
+            configs.forEach(cfg=>{
+                if(!todayTemperatureTop10CalloutsEnabled[cfg.kind])return;
+                const ranked=[];
+                byId.forEach((station,id)=>{
+                    const entry=getTodayTemperatureExtremeEntry(station,cfg.extreme);
+                    const value=Number(entry?.value);
+                    if(!Number.isFinite(value))return;
+                    if(cfg.kind!=='high'){
+                        const raw=station?.Elevation??station?.StationAltitude??station?.GeoInfo?.Elevation??station?.GeoInfo?.StationAltitude??station?.GeoInfo?.Altitude;
+                        const elevation=raw==null||raw===''?NaN:Number(raw);
+                        if(!Number.isFinite(elevation))return;
+                        if(cfg.kind==='lowland'&&(elevation<0||elevation>200))return;
+                        if(cfg.kind==='mountain'&&elevation<=200)return;
+                    }
+                    ranked.push({id,value,observationTime:entry.observationTime});
+                });
+                ranked.sort(cfg.sort);
+                ranked.slice(0,10).forEach(item=>{
+                    todayTemperatureExtremeMarkerOverrides.set(item.id,{value:item.value,kind:cfg.kind,observationTime:item.observationTime});
+                });
+            });
+        }
+        function toggleTodayHighTempTop10Callouts(){todayTemperatureTop10CalloutsEnabled.high=!todayTemperatureTop10CalloutsEnabled.high;updateTodayHighTempTop10Callouts();if(mapInitialized)renderMapMarkers();}
+        function toggleTodayLowlandLowTempTop10Callouts(){todayTemperatureTop10CalloutsEnabled.lowland=!todayTemperatureTop10CalloutsEnabled.lowland;updateTodayLowlandLowTempTop10Callouts();if(mapInitialized)renderMapMarkers();}
+        function toggleTodayMountainLowTempTop10Callouts(){todayTemperatureTop10CalloutsEnabled.mountain=!todayTemperatureTop10CalloutsEnabled.mountain;updateTodayMountainLowTempTop10Callouts();if(mapInitialized)renderMapMarkers();}
         function updateTodayHighTempTop10Callouts(){updateTodayTemperatureTop10Callouts('high');}
         function updateTodayLowlandLowTempTop10Callouts(){updateTodayTemperatureTop10Callouts('lowland');}
         function updateTodayMountainLowTempTop10Callouts(){updateTodayTemperatureTop10Callouts('mountain');}
@@ -32258,6 +32300,7 @@ const popVal = getPopForStation(county, town);
             updateCountyRepresentativeCallouts();
             // 分析型面圖層與測站 marker 分離；每次資料或圖層模式更新時同步刷新。
             renderMainMapAnalysisOverlay();
+            refreshTodayTemperatureExtremeMarkerOverrides();
 
             // 防呆：😷空品模式絕對不進入 CWA 氣象測站繪製流程。
             if (currentMapMode === 'aqi') {
@@ -32449,6 +32492,15 @@ const popVal = getPopForStation(county, town);
                         val = data.windSpeed;
                         color = getWindSpeedColor(val);
                         unit = 'm/s';
+                    }
+                    // 若此站屬於已開啟的今日高溫／平地低溫／山區低溫前 10 名，
+                    // 圓點顏色與放大後數字使用極值發生時的氣溫，而非目前即時氣溫。
+                    if(currentMapMode==='temp'){
+                        const extremeOverride=todayTemperatureExtremeMarkerOverrides.get(String(station?.StationId??'').trim());
+                        if(extremeOverride&&Number.isFinite(Number(extremeOverride.value))){
+                            val=Number(extremeOverride.value);
+                            color=getTempColor(val);
+                        }
                     }
 
                     // 全台地圖快速篩選：風場流向沿用陣風門檻，依陣風值篩選；
