@@ -7935,6 +7935,15 @@ html[data-theme="light"] .xuan-social-card-art .xuan-social-brand-copy span {
 }
 </style>
 
+<style id="xuan-main-map-aqi-dot-legend-v1">
+/* AQI 圖例使用彩色圓點，不顯示連續漸層色條。 */
+#map .custom-vertical-legend.aqi-dot-legend{min-width:0;width:max-content;max-width:min(310px,calc(100vw - 34px));}
+#map .custom-vertical-legend.aqi-dot-legend .legend-scale-body{display:block;}
+#map .custom-vertical-legend.aqi-dot-legend .legend-labels-list{display:flex;flex-direction:column;justify-content:flex-start;gap:12px;font-size:11px;line-height:1.35;white-space:nowrap;}
+#map .custom-vertical-legend.aqi-dot-legend .legend-labels-list span{display:flex;align-items:center;gap:9px;min-height:18px;}
+#map .custom-vertical-legend.aqi-dot-legend .aqi-legend-dot{display:inline-block;width:13px;height:13px;flex:0 0 13px;border:1.5px solid rgba(255,255,255,.95);border-radius:50%;box-shadow:0 1px 4px rgba(15,23,42,.28);}
+</style>
+
 <style id="xuan-main-map-township-labels-v1">
 /* 全台氣象觀測地圖：保留鄉鎮市區小字，避免大型縣市名稱干擾測站數值 */
 #map .xuan-main-township-label{
@@ -29142,7 +29151,7 @@ const popVal = getPopForStation(county, town);
             mainMapTownshipLabelLayer.clearLayers();
 
             const zoom=map.getZoom();
-            const shouldShowTownshipLabels=zoom>=10;
+            const shouldShowTownshipLabels=zoom>=10 && !(currentMapMode==='aqi' && mainMapCurrentStyle==='white');
             // 強制控制專用標籤 Pane 的可見性，避免圖層重載／重新加入時殘留舊標籤。
             const labelPane=map.getPane('mainMapTownshipLabelPane');
             if(labelPane){
@@ -32504,8 +32513,10 @@ const popVal = getPopForStation(county, town);
                 const labelsListEl = document.getElementById('legendLabelsList');
                 if (titleEl && colorBarEl && labelsListEl) {
                     titleEl.innerText = '空氣品質 AQI';
-                    colorBarEl.style.background = 'linear-gradient(to top, #22c55e 0%, #22c55e 16.6%, #eab308 16.7%, #eab308 33.2%, #f97316 33.3%, #f97316 49.8%, #ef4444 49.9%, #ef4444 66.5%, #a855f7 66.6%, #a855f7 83.2%, #7f1d1d 83.3%, #7f1d1d 100%)';
-                    labelsListEl.innerHTML = '<span>301+　危害</span><span>201–300　非常不健康</span><span>151–200　對所有族群不健康</span><span>101–150　對敏感族群不健康</span><span>51–100　普通</span><span>0–50　良好</span>';
+                const aqiLegend = legendControl && legendControl.getContainer ? legendControl.getContainer() : document.querySelector('.custom-vertical-legend');
+                if (aqiLegend) aqiLegend.classList.add('aqi-dot-legend');
+                colorBarEl.style.display = 'none';
+                labelsListEl.innerHTML = '<span><i class="aqi-legend-dot" style="background:#7f1d1d"></i>301+　危害</span><span><i class="aqi-legend-dot" style="background:#a855f7"></i>201–300　非常不健康</span><span><i class="aqi-legend-dot" style="background:#ef4444"></i>151–200　對所有族群不健康</span><span><i class="aqi-legend-dot" style="background:#f97316"></i>101–150　對敏感族群不健康</span><span><i class="aqi-legend-dot" style="background:#eab308"></i>51–100　普通</span><span><i class="aqi-legend-dot" style="background:#22c55e"></i>0–50　良好</span>';
                 }
                 // 空品模式的圖層完全獨立：先清掉目前圖層，再只加入
                 // 環境部 MOENV AQX_P_432 的 AQI 測站。
@@ -32518,6 +32529,9 @@ const popVal = getPopForStation(county, town);
             const titleEl = document.getElementById('legendHeaderTitle');
             const colorBarEl = document.getElementById('legendColorBar');
             const labelsListEl = document.getElementById('legendLabelsList');
+            const currentLegend = legendControl && legendControl.getContainer ? legendControl.getContainer() : document.querySelector('.custom-vertical-legend');
+            if (currentLegend) currentLegend.classList.remove('aqi-dot-legend');
+            if (colorBarEl) colorBarEl.style.display = '';
             if (titleEl && colorBarEl && labelsListEl) {
                 if (currentMapMode === 'apparent') {
                     titleEl.innerText = '體感溫度（°C）';
