@@ -7942,6 +7942,10 @@ html[data-theme="light"] .xuan-social-card-art .xuan-social-brand-copy span {
 #map .custom-vertical-legend.aqi-dot-legend .legend-labels-list{display:flex;flex-direction:column;justify-content:flex-start;gap:12px;font-size:11px;line-height:1.35;white-space:nowrap;}
 #map .custom-vertical-legend.aqi-dot-legend .legend-labels-list span{display:flex;align-items:center;gap:9px;min-height:18px;}
 #map .custom-vertical-legend.aqi-dot-legend .aqi-legend-dot{display:inline-block;width:13px;height:13px;flex:0 0 13px;border:1.5px solid rgba(255,255,255,.95);border-radius:50%;box-shadow:0 1px 4px rgba(15,23,42,.28);}
+/* AQI 模式沿用圖例原有箭頭收合機制；提高選擇器優先序，避免圓點圖例強制展開內容。 */
+#map .custom-vertical-legend.aqi-dot-legend.is-collapsed .legend-scale-body{display:none!important;}
+#map .custom-vertical-legend.aqi-dot-legend:not(.is-collapsed) .legend-scale-body{display:block;}
+
 </style>
 
 <style id="xuan-main-map-township-labels-v1">
@@ -29151,7 +29155,7 @@ const popVal = getPopForStation(county, town);
             mainMapTownshipLabelLayer.clearLayers();
 
             const zoom=map.getZoom();
-            const shouldShowTownshipLabels=zoom>=10 && !(currentMapMode==='aqi' && mainMapCurrentStyle==='white');
+            const shouldShowTownshipLabels=zoom>=10 && currentMapMode!=='aqi';
             // 強制控制專用標籤 Pane 的可見性，避免圖層重載／重新加入時殘留舊標籤。
             const labelPane=map.getPane('mainMapTownshipLabelPane');
             if(labelPane){
@@ -32505,6 +32509,8 @@ const popVal = getPopForStation(county, town);
             // 分析型面圖層與測站 marker 分離；每次資料或圖層模式更新時同步刷新。
             renderMainMapAnalysisOverlay();
             refreshTodayTemperatureExtremeMarkerOverrides();
+            // 切換觀測圖層時立即同步鄉鎮名稱；AQI 模式不論白底、街道或衛星雲圖皆隱藏。
+            if (typeof renderMainMapTownshipLabels === 'function') renderMainMapTownshipLabels();
 
             // 防呆：😷空品模式絕對不進入 CWA 氣象測站繪製流程。
             if (currentMapMode === 'aqi') {
