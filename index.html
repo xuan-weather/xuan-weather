@@ -33832,15 +33832,14 @@ const popVal = getPopForStation(county, town);
                         ? group.areaEntries.map(entry=>({name:entry?.name,geocode:entry?.geocode}))
                         : Array.from(group.areas||[]).map(name=>({name}));
 
-                    // W-C0033-006 的 CAP 常以「縣市 → 鄉鎮市區」巢狀提供範圍。
-                    // collectAreas 會同時讀到父層縣市與子層鄉鎮；只要同一則官方群組
-                    // 已列出鄉鎮，就必須只描繪鄉鎮，不能再把父層縣市整塊框起來。
-                    // 若官方資料真的只有縣市級範圍，才保留縣市 polygon。
-                    const townshipEntries=entries.filter(entry=>
+                    // 雷達陸上強風特報一律只繪製官方 CAP 明確列出的「鄉鎮市區」。
+                    // CAP 同時帶有縣市父節點與鄉鎮子節點時，只取鄉鎮；
+                    // 若該筆資料只有縣市層級，則不以整個縣市 polygon 代替鄉鎮，
+                    // 避免畫面看起來像縣市警戒範圍，也不自行推算未列出的鄉鎮。
+                    const displayEntries=entries.filter(entry=>
                         String(entry?.name||'').trim() &&
                         !cwaAlertMapIsCountyArea(String(entry.name).trim())
                     );
-                    const displayEntries=townshipEntries.length ? townshipEntries : entries;
 
                     displayEntries.forEach(entry=>{
                         const rawName=String(entry?.name||'').trim();
