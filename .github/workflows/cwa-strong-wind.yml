@@ -3,9 +3,10 @@ name: CWA Land Strong Wind Township CAP
 on:
   workflow_dispatch:
   schedule:
-    # CWA W-C0033-006 原則約於臺灣時間 04:30、10:30、16:30、22:30 更新。
-    # GitHub Actions 使用 UTC，延後 10 分鐘抓取，避開官方發布瞬間。
-    - cron: "40 20,2,8,14 * * *"
+    # W-C0033-006 會依最新預報與實際強風監測不定時更新。
+    # 每 30 分鐘輪詢一次（UTC 分鐘 10、40），避免錯過 04:30／10:30／16:30／22:30
+    # 定時更新及官方臨時修正；資料未變更時同步腳本不會產生多餘 commit。
+    - cron: "10,40 * * * *"
   push:
     paths:
       - ".github/workflows/cwa-strong-wind.yml"
