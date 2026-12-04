@@ -33832,32 +33832,16 @@ const popVal = getPopForStation(county, town);
                         ? group.areaEntries.map(entry=>({name:entry?.name,geocode:entry?.geocode}))
                         : Array.from(group.areas||[]).map(name=>({name}));
 
-                    // 雷達陸上強風特報一律只繪製官方 CAP 明確列出的「鄉鎮市區」。
-                    // CAP 同時帶有縣市父節點與鄉鎮子節點時，只取鄉鎮；
-                    // 若該筆資料只有縣市層級，則不以整個縣市 polygon 代替鄉鎮，
-                    // 避免畫面看起來像縣市警戒範圍，也不自行推算未列出的鄉鎮。
-                    const displayEntries=entries.filter(entry=>
-                        String(entry?.name||'').trim() &&
-                        !cwaAlertMapIsCountyArea(String(entry.name).trim())
-                    );
+                    // 先保留所有有名稱的官方 CAP 範圍節點，再以鄉鎮代碼優先配對。
+                    // 部分 CAP 會把鄉鎮 geocode 放在縣市名稱節點上；若先依名稱排除縣市，
+                    // 就會連同該節點內真正的鄉鎮代碼一起丟掉，造成開關顯示但地圖無界線。
+                    // 此處不再繪製縣市 polygon：只有成功對應到鄉鎮 GeoJSON 才描邊。
+                    const displayEntries=entries.filter(entry=>String(entry?.name||'').trim());
 
                     displayEntries.forEach(entry=>{
                         const rawName=String(entry?.name||'').trim();
                         if(!rawName) return;
                         const normalized=normalize(rawName);
-                        const countyName=countyNames.find(name=>
-                            normalize(name)===normalized ||
-                            normalize(name)===normalized.replace(/(平地|山區)$/,'')
-                        );
-                        if(countyName){
-                            const county=countyIndex?.get(`name:${countyName}`) ||
-                                countyIndex?.get(`name:${countyName.replace(/^臺/,'台')}`);
-                            if(county?.feature){
-                                addPolygon(county.feature,countyName,group.significance);
-                                return;
-                            }
-                        }
-
                         let townName=normalized;
                         let parentCounty='';
                         for(const candidate of countyNames.slice().sort((a,b)=>b.length-a.length)){
