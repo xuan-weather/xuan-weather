@@ -1,0 +1,73 @@
+name: CWA Land Strong Wind Township CAP
+
+on:
+  workflow_dispatch:
+  schedule:
+    # CWA W-C0033-006 原則約於臺灣時間 04:30、10:30、16:30、22:30 更新。
+    # GitHub Actions 使用 UTC，延後 10 分鐘抓取，避開官方發布瞬間。
+    - cron: "40 20,2,8,14 * * *"
+  push:
+    paths:
+      - ".github/workflows/cwa-strong-wind.yml"
+      - "scripts/fetch_cwa_strong_wind.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cwa-land-strong-wind-cap
+  cancel-in-progress: false
+
+jobs:
+  sync-strong-wind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch and validate official CWA township CAP
+        env:
+          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
+        run: python scripts/fetch_cwa_strong_wind.py
+
+      - name: Commit and push validated CAP data
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          cp data/cwa-W-C0033-006.json /tmp/cwa-W-C0033-006.json
+
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/cwa-W-C0033-006.json data/cwa-W-C0033-006.json
+            git add data/cwa-W-C0033-006.json
+
+            if git diff --cached --quiet; then
+              echo "CWA W-C0033-006 already up to date."
+              exit 0
+            fi
+
+            git commit -m "chore: sync CWA land strong-wind township CAP"
+            if git push origin HEAD:main; then
+              echo "CWA W-C0033-006 updated successfully."
+              exit 0
+            fi
+
+            echo "Push raced with another update (attempt ${attempt}/5); retrying."
+            sleep 2
+          done
+
+          echo "Unable to push W-C0033-006 after 5 attempts."
+          exit 1
