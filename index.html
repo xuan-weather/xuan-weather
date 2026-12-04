@@ -10614,7 +10614,8 @@ html[data-theme="dark"] .xuan-popup-v2 .station-popup-slide-title{color:#f8fafc!
 
             // 僅首頁首次載入採 Pages 優先、Raw 備援，避免同一份大型 JSON
             // 同時下載並解析兩次；手動更新與後續定時更新仍保留雙來源比對最新時間。
-            if (preferPagesFirst) {
+            // 強風 CAP 首次載入也必須雙來源比對，避免 Pages 尚未同步時先顯示舊鄉鎮範圍。
+            if (preferPagesFirst && dataset !== 'W-C0033-006') {
                 try {
                     const response = await fetch(pagesUrl, {
                         cache: 'no-store',
@@ -10848,6 +10849,53 @@ html[data-theme="dark"] .xuan-popup-v2 .station-popup-slide-title{color:#f8fafc!
                 scored.sort((a,b) => b.publishMs - a.publishMs);
                 const best = scored[0];
                 console.info(`CWA ${dataset} 使用 ${best.source}，官方發布／更新時間=${best.publishMs ? new Date(best.publishMs).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}) : '未知'}`);
+                return best.data;
+            }
+
+            // W-C0033-006 陸上強風 CAP：Pages 與 GitHub Raw 可能不同步。
+            // 以 CAP 官方發布／更新時間選出最新版本，不可固定採用 Pages。
+            if (dataset === 'W-C0033-006') {
+                const getStrongWindCapPublishMs = payload => {
+                    let latest = 0;
+                    const seen = new Set();
+                    const timeKeys = new Set([
+                        'sent','Sent','update','Update','updated','Updated',
+                        'issueTime','IssueTime','effective','Effective',
+                        'publishedAt','PublishedAt','updateTime','UpdateTime',
+                        'modifiedAt','ModifiedAt'
+                    ]);
+                    const walk = (node, depth = 0) => {
+                        if (!node || typeof node !== 'object' || depth > 24 || seen.has(node)) return;
+                        seen.add(node);
+                        if (Array.isArray(node)) {
+                            node.forEach(item => walk(item, depth + 1));
+                            return;
+                        }
+                        for (const [key, value] of Object.entries(node)) {
+                            if (timeKeys.has(key) && typeof value === 'string') {
+                                const ms = Date.parse(value);
+                                if (Number.isFinite(ms)) latest = Math.max(latest, ms);
+                            }
+                            if (value && typeof value === 'object') walk(value, depth + 1);
+                        }
+                    };
+                    walk(payload);
+                    return latest;
+                };
+                const scored = candidates.map(item => ({
+                    ...item,
+                    publishMs: getStrongWindCapPublishMs(item.data)
+                }));
+                scored.sort((a, b) => {
+                    if (a.publishMs !== b.publishMs) return b.publishMs - a.publishMs;
+                    return a.source === 'raw' ? -1 : 1;
+                });
+                const best = scored[0];
+                console.info(`[CWA 強風 CAP] 採用 ${best.source}，官方更新時間=${
+                    best.publishMs
+                        ? new Date(best.publishMs).toLocaleString('zh-TW', {timeZone:'Asia/Taipei', hour12:false})
+                        : '未提供（優先 GitHub Raw）'
+                }`);
                 return best.data;
             }
 
@@ -14321,15 +14369,13 @@ const longWave = longWaveResult.status === 'fulfilled'
                         updateRadarStrongWindOverlay(radarOfficialWindGroups);
                     }
                 }else{
-                    // 專用 CAP 暫時無有效鄉鎮群組時，才沿用一般警特報的官方生效資料備援。
-                    const radarFallbackWindGroups=weatherGroups.filter(group=>
-                        group?.type==='wind' && cwaOfficialAlertIsActive(group?.startTime,group?.endTime)
-                    );
-                    window.__radarStrongWindGroups=radarFallbackWindGroups;
+                    // W-C0033-006 尚無有效鄉鎮 CAP 時清除舊圖層。
+                    // 不退回 W-C0033-001 縣市級資料，避免顯示過期或非鄉鎮級警戒範圍。
+                    window.__radarStrongWindGroups=[];
                     if(typeof updateRadarStrongWindOverlay==='function'){
-                        updateRadarStrongWindOverlay(radarFallbackWindGroups);
+                        updateRadarStrongWindOverlay([]);
                     }
-                    console.warn('[雷達陸上強風特報] W-C0033-006 無有效鄉鎮群組，暫用 W-C0033-001 官方資料。');
+                    console.warn('[雷達陸上強風特報] W-C0033-006 目前沒有有效鄉鎮 CAP，已清除舊範圍。');
                 }
 
                 // 低溫：使用獨立資料集並依官方黃／橙／紅燈號顯示。
