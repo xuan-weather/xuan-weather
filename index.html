@@ -33887,15 +33887,24 @@ const popVal = getPopForStation(county, town);
                                     .filter(Boolean);
                                 const featureCountyCode=String(value?.countyCode||props.COUNTYCODE||props.CountyCode||'').replace(/\D/g,'');
                                 const featureTownCode=String(value?.code||props.TOWNCODE||props.TownCode||props.nTown||props.nTown09||'').replace(/\D/g,'');
+                                const countyPrefix=featureCountyCode.slice(0,3);
+                                const townPrefix=featureTownCode.slice(0,3);
+                                const codeCountyMatches=!!codeCounty &&
+                                    (countyPrefix===codeCounty || townPrefix===codeCounty);
                                 if(parentCounty){
-                                    // CAP areaDesc 若有完整縣市名稱，必須同時吻合，避免同名區誤配。
-                                    if(!parentValues.includes(normalize(parentCounty))) continue;
+                                    // 優先使用 GeoJSON 的縣市名稱欄位；若該版圖資沒有縣市名稱，
+                                    // 改以 CAP 鄉鎮代碼的縣市前綴交叉確認，避免正確鄉鎮被欄位缺漏排除。
+                                    const countyNameMatches=parentValues.some(value=>
+                                        value===normalize(parentCounty)
+                                    );
+                                    if(parentValues.length){
+                                        if(!countyNameMatches) continue;
+                                    }else if(!codeCountyMatches){
+                                        continue;
+                                    }
                                 }else if(codeCounty){
-                                    // CAP 只有「北區」等簡稱時，使用代碼前 3 碼比對縣市；
-                                    // 同時接受鄉鎮圖資本身的代碼前綴，兼容不同圖資欄位格式。
-                                    const countyPrefix=featureCountyCode.slice(0,3);
-                                    const townPrefix=featureTownCode.slice(0,3);
-                                    if(countyPrefix!==codeCounty && townPrefix!==codeCounty) continue;
+                                    // CAP 只有「北區」等簡稱時，以代碼前 3 碼鎖定縣市。
+                                    if(!codeCountyMatches) continue;
                                 }else{
                                     // 沒有縣市名稱也沒有可用縣市碼時，不猜測同名行政區。
                                     continue;
