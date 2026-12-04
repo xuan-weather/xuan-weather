@@ -33871,7 +33871,9 @@ const popVal = getPopForStation(county, town);
                         }
                         townName=townName.replace(/(平地|山區)$/,'');
                         const code=String(entry?.geocode||'').replace(/\D/g,'');
-                        const codeCounty=code.length>=5?code.slice(0,5):'';
+                        // Taiwan_Geocode_103 的 7 碼鄉鎮碼前 3 碼才是縣市識別前綴；
+                        // 取前 5 碼會把鄉鎮碼的一部分誤當縣市碼，導致同名鄉鎮比對失敗。
+                        const codeCounty=code.length>=3?code.slice(0,3):'';
                         let match=code ? (townIndex?.get(code)||townIndex?.get(`ncdr:${code}`)) : null;
                         if(!match && townIndex){
                             const candidates=[];
@@ -33884,13 +33886,16 @@ const popVal = getPopForStation(county, town);
                                     .map(([,propValue])=>normalize(propValue))
                                     .filter(Boolean);
                                 const featureCountyCode=String(value?.countyCode||props.COUNTYCODE||props.CountyCode||'').replace(/\D/g,'');
+                                const featureTownCode=String(value?.code||props.TOWNCODE||props.TownCode||props.nTown||props.nTown09||'').replace(/\D/g,'');
                                 if(parentCounty){
                                     // CAP areaDesc 若有完整縣市名稱，必須同時吻合，避免同名區誤配。
                                     if(!parentValues.includes(normalize(parentCounty))) continue;
                                 }else if(codeCounty){
-                                    // CAP 有鄉鎮代碼但 areaDesc 只寫「北區」等簡稱時，
-                                    // 以代碼前 5 碼的縣市碼鎖定正確縣市。
-                                    if(!featureCountyCode || featureCountyCode!==codeCounty) continue;
+                                    // CAP 只有「北區」等簡稱時，使用代碼前 3 碼比對縣市；
+                                    // 同時接受鄉鎮圖資本身的代碼前綴，兼容不同圖資欄位格式。
+                                    const countyPrefix=featureCountyCode.slice(0,3);
+                                    const townPrefix=featureTownCode.slice(0,3);
+                                    if(countyPrefix!==codeCounty && townPrefix!==codeCounty) continue;
                                 }else{
                                     // 沒有縣市名稱也沒有可用縣市碼時，不猜測同名行政區。
                                     continue;
