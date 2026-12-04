@@ -33831,7 +33831,18 @@ const popVal = getPopForStation(county, town);
                     const entries=Array.isArray(group.areaEntries) && group.areaEntries.length
                         ? group.areaEntries.map(entry=>({name:entry?.name,geocode:entry?.geocode}))
                         : Array.from(group.areas||[]).map(name=>({name}));
-                    entries.forEach(entry=>{
+
+                    // W-C0033-006 的 CAP 常以「縣市 → 鄉鎮市區」巢狀提供範圍。
+                    // collectAreas 會同時讀到父層縣市與子層鄉鎮；只要同一則官方群組
+                    // 已列出鄉鎮，就必須只描繪鄉鎮，不能再把父層縣市整塊框起來。
+                    // 若官方資料真的只有縣市級範圍，才保留縣市 polygon。
+                    const townshipEntries=entries.filter(entry=>
+                        String(entry?.name||'').trim() &&
+                        !cwaAlertMapIsCountyArea(String(entry.name).trim())
+                    );
+                    const displayEntries=townshipEntries.length ? townshipEntries : entries;
+
+                    displayEntries.forEach(entry=>{
                         const rawName=String(entry?.name||'').trim();
                         if(!rawName) return;
                         const normalized=normalize(rawName);
