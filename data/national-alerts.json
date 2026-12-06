@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T01:01:36.095453+08:00",
+  "updatedAt": "2026-12-07T07:15:17.294117+08:00",
   "source": "NCDR 民生示警公開資料平台（JSON Atom + ATOM Feed；目標告警時間以 CAP sent 為準）",
   "feed": [
     "https://alerts.ncdr.nat.gov.tw/JSONAtomFeeds.ashx",
@@ -13,8 +13,8 @@
       "status": "Actual",
       "msgType": "Alert",
       "author": "NCDR",
-      "updated": "2026-12-06T22:42:00+08:00",
-      "publishedAt": "2026-12-06T22:42:00+08:00",
+      "updated": "2026-12-07T07:07:00+08:00",
+      "publishedAt": "2026-12-07T07:07:00+08:00",
       "effective": "",
       "expires": "",
       "summary": "",
