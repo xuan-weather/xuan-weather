@@ -1965,7 +1965,7 @@
         "nox": "8.4",
         "no": "2.4",
         "wind_speed": "0.2",
-        "wind_direc": "",
+        "wind_direc": "14",
         "publishtime": "2026\/12\/07 10:00:00",
         "co_8hr": "0.1",
         "pm2.5_avg": "9",
