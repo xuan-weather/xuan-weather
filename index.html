@@ -18852,6 +18852,7 @@ async function fetchAllStationData(isManualRefresh = false, callback = null, pre
             });
 
             quickRankingTempJumpMarker = L.marker([lat, lon], {
+                pane:'mainMapStationMarkerPane',
                 icon: specialRainMarkerIcon,
                 zIndexOffset: 5000
             });
@@ -29367,6 +29368,15 @@ const popVal = getPopForStation(county, town);
                 preferCanvas: true
             }).setView([23.5, 121.0], 8);
 
+            // 主地圖測站專用高層 Pane：行政區填色／界線及分析疊圖不得覆蓋測站圓點。
+            // 以獨立 Pane 固定在行政界線之上，切換雨量、體感溫度、濕度、氣溫時都維持可見。
+            if (!map.getPane('mainMapStationMarkerPane')) map.createPane('mainMapStationMarkerPane');
+            const mainMapStationMarkerPane = map.getPane('mainMapStationMarkerPane');
+            mainMapStationMarkerPane.style.zIndex = '680';
+            mainMapStationMarkerPane.style.pointerEvents = 'auto';
+            mainMapStationMarkerPane.style.visibility = 'visible';
+            mainMapStationMarkerPane.style.opacity = '1';
+
             // 點擊地圖空白處取消 30 km 搜尋圈；點擊測站、控制鈕或圖例不會誤取消。
             map.on('click', function(event) {
                 // 長按測站後短時間忽略手機瀏覽器產生的合成 click；
@@ -30408,7 +30418,7 @@ const popVal = getPopForStation(county, town);
                     popupAnchor: [0, -markerSize / 2]
                 });
 
-                const marker = L.marker([lat, lon], { icon: markerIcon });
+                const marker = L.marker([lat, lon], { pane:'mainMapStationMarkerPane', icon: markerIcon, zIndexOffset:1000 });
                 marker.bindPopup(`
                     <div class="popup-card">
                         <h4>😷 ${escapeAirQualityHtml(row.SiteName || '空品測站')}</h4>
@@ -32645,7 +32655,7 @@ const popVal = getPopForStation(county, town);
                     const displayVal = String(Math.round(val));
                     const color = getPopColor(val);
                     const iconHtml = `<div style=\"background-color:${color};width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 0 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;position:relative;\">${showLabel ? `<div style=\"position:absolute;top:16px;white-space:nowrap;font-size:11px;font-weight:700;color:#fff;text-shadow:1px 1px 2px rgba(0,0,0,.8);\">${displayVal}</div>` : ''}</div>`;
-                    const marker = L.marker([record.lat, record.lon], { icon: L.divIcon({ className:'custom-station-marker township-pop-marker', html:iconHtml, iconSize:[14,14], iconAnchor:[7,7] }) });
+                    const marker = L.marker([record.lat, record.lon], { pane:'mainMapStationMarkerPane', icon: L.divIcon({ className:'custom-station-marker township-pop-marker', html:iconHtml, iconSize:[14,14], iconAnchor:[7,7] }) });
                     const startText = record.start ? formatObsTime(record.start) : '--';
                     const endText = record.end ? formatObsTime(record.end) : '--';
                     marker.bindPopup(`<div class=\"popup-card\"><h4>${escapeQuickRankingText(record.town)}</h4><p><b>地區：</b>${escapeQuickRankingText(record.county + record.town)}</p><p><b>降雨機率：</b>${displayVal} %</p><p><b>預報時段：</b>${escapeQuickRankingText(startText)} ～ ${escapeQuickRankingText(endText)}</p><p style=\"font-size:10px;color:#64748b;\">中央氣象署 F-D0047-093 鄉鎮預報</p></div>`);
@@ -32830,7 +32840,7 @@ const popVal = getPopForStation(county, town);
                         iconAnchor: markerIconAnchor
                     });
 
-                    const marker = L.marker([lat, lon], { icon: markerIcon });
+                    const marker = L.marker([lat, lon], { pane:'mainMapStationMarkerPane', icon: markerIcon, zIndexOffset:1000 });
                     
                     const isNight = isCwaNightForecastPeriod(countyForecastPeriodStart);
                     const wxInfo = forecastWxData[town] || forecastWxData[county] || { text: '晴', code: '1' };
@@ -32932,7 +32942,7 @@ const popVal = getPopForStation(county, town);
                         popupAnchor: [0, -8]
                     });
 
-                    const marker = L.marker([rainLat, rainLon], { icon: rainOnlyIcon, zIndexOffset: 4000 });
+                    const marker = L.marker([rainLat, rainLon], { pane:'mainMapStationMarkerPane', icon: rainOnlyIcon, zIndexOffset: 4000 });
 
                     // 特殊／雨量專用測站的彈窗改成與一般氣象測站一致：
                     // 有什麼資料就顯示什麼資料，沒有資料的項目完全不寫；
