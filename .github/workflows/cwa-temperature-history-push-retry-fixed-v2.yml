@@ -1008,7 +1008,7 @@ jobs:
           # 本工作流只提交歷史資料；即時 CWA JSON 由 CWA Weather Data 工作流發布。
           git restore -- data/cwa-O-A0001-001.json data/cwa-O-A0002-001.json data/cwa-O-A0003-001.json data/cwa-W-C0033-002.json
 
-          git add data/history/cwa-o-a0003-001-history.json data/history/station-temperature-extremes.json data/history/temperature-map-10min.json
+          git add data/history/cwa-o-a0003-001-history.json data/history/station-temperature-extremes.json data/history/temperature-map-10min.json data/history/daily-wind-gust-summary.json
 
           if git diff --cached --quiet; then
             echo "歷史資料沒有變化，不需要提交"
