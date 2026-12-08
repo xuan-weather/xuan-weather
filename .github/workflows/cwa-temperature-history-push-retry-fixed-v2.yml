@@ -923,6 +923,81 @@ jobs:
           print("氣溫歷史回放 JSON 大小：", output.stat().st_size, "bytes")
           PY
 
+      - name: Build compact daily maximum gust summary for weather-now-taiwan
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          source = Path("data/history/cwa-o-a0003-001-history.json")
+          output = Path("data/history/daily-wind-gust-summary.json")
+          payload = json.loads(source.read_text(encoding="utf-8"))
+          stations = payload.get("stations")
+          if not isinstance(stations, dict):
+              raise SystemExit("歷史資料缺少 stations，拒絕產生陣風摘要")
+
+          now = datetime.now(timezone.utc)
+          local_now = now.astimezone(ZoneInfo("Asia/Taipei"))
+          local_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+          start_ms = int(local_start.timestamp() * 1000)
+          end_ms = int(now.timestamp() * 1000)
+          result_stations = {}
+
+          for station_id, points in stations.items():
+              if not isinstance(points, list):
+                  continue
+              maximum = None
+              max_ts = None
+              samples = 0
+              station_name = ""
+              for point in points:
+                  if not isinstance(point, dict):
+                      continue
+                  try:
+                      ts = int(point.get("ts"))
+                  except (TypeError, ValueError):
+                      continue
+                  if ts < start_ms or ts > end_ms:
+                      continue
+                  station_name = station_name or str(point.get("stationName") or "").strip()
+                  for field in ("windGust", "hourlyGust"):
+                      try:
+                          value = float(point.get(field))
+                      except (TypeError, ValueError):
+                          continue
+                      if not (0 <= value <= 80):
+                          continue
+                      samples += 1
+                      if maximum is None or value > maximum:
+                          maximum, max_ts = value, ts
+              if maximum is not None:
+                  result_stations[str(station_id)] = {
+                      "dailyMaxGust": round(maximum, 1),
+                      "maxObservedAt": max_ts,
+                      "samples": samples,
+                      "stationName": station_name
+                  }
+
+          if not result_stations:
+              raise SystemExit("今日歷史陣風摘要沒有有效測站，拒絕發布空資料")
+
+          result = {
+              "date": local_now.date().isoformat(),
+              "generatedAt": now.isoformat(),
+              "timezone": "Asia/Taipei",
+              "source": "xuan-weather CWA rolling history (O-A0003-001 + O-A0001-001)",
+              "definition": "per-station daily maximum of windGust and hourlyGust",
+              "stations": result_stations
+          }
+          output.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\\n", encoding="utf-8")
+          print("Daily gust summary stations:", len(result_stations))
+          print("Highest daily gust:", max(x["dailyMaxGust"] for x in result_stations.values()), "m/s")
+          print("Summary file bytes:", output.stat().st_size)
+          PY
+
       - name: Commit history
         run: |
           set -e
