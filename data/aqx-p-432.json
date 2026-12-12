@@ -1392,7 +1392,7 @@
         "no2": "9",
         "nox": "10.2",
         "no": "0.6",
-        "wind_speed": "",
+        "wind_speed": "0.3",
         "wind_direc": "330",
         "publishtime": "2026\/12\/12 21:00:00",
         "co_8hr": "0.2",
