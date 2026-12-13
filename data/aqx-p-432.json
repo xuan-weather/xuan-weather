@@ -301,7 +301,7 @@
         "nox": "10.6",
         "no": "0.4",
         "wind_speed": "0.6",
-        "wind_direc": "",
+        "wind_direc": "284",
         "publishtime": "2026\/12\/14 02:00:00",
         "co_8hr": "0.3",
         "pm2.5_avg": "9.6",
