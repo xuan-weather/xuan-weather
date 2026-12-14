@@ -1913,7 +1913,7 @@
         "nox": "7",
         "no": "3.3",
         "wind_speed": "1.4",
-        "wind_direc": "",
+        "wind_direc": "32",
         "publishtime": "2026\/12\/14 08:00:00",
         "co_8hr": "0",
         "pm2.5_avg": "1.8",
