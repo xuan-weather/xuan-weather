@@ -1,11 +1,28 @@
 {
-  "updatedAt": "2026-12-17T06:35:23.026967+08:00",
+  "updatedAt": "2026-12-17T10:47:20.401070+08:00",
   "source": "NCDR 民生示警公開資料平台（JSON Atom + ATOM Feed；目標告警時間以 CAP sent 為準）",
   "feed": [
     "https://alerts.ncdr.nat.gov.tw/JSONAtomFeeds.ashx",
     "https://alerts.ncdr.nat.gov.tw/RssAtomFeeds.ashx"
   ],
   "alerts": [
+    {
+      "id": "CWA-Weather_strong-wind_202612171028001",
+      "category": "",
+      "title": "強風",
+      "status": "Actual",
+      "msgType": "Update",
+      "author": "中央氣象署",
+      "updated": "2026-12-17T10:28:10+08:00",
+      "publishedAt": "2026-12-17T10:28:10+08:00",
+      "effective": "2026/12/17 上午 10:26:00",
+      "expires": "2026/12/18 下午 11:00:00",
+      "summary": "",
+      "link": "",
+      "feedSource": "https://alerts.ncdr.nat.gov.tw/JSONAtomFeeds.ashx",
+      "capCategory": "",
+      "isDrill": false
+    },
     {
       "id": "CWA-Weather_extremely-rain_202612170456001",
       "category": "",
@@ -17,23 +34,6 @@
       "publishedAt": "2026-12-17T04:56:52+08:00",
       "effective": "2026/12/17 上午 04:50:00",
       "expires": "2026/12/17 下午 12:00:00",
-      "summary": "",
-      "link": "",
-      "feedSource": "https://alerts.ncdr.nat.gov.tw/JSONAtomFeeds.ashx",
-      "capCategory": "",
-      "isDrill": false
-    },
-    {
-      "id": "CWA-Weather_strong-wind_202612170434001",
-      "category": "",
-      "title": "強風",
-      "status": "Actual",
-      "msgType": "Update",
-      "author": "中央氣象署",
-      "updated": "2026-12-17T04:34:04+08:00",
-      "publishedAt": "2026-12-17T04:34:04+08:00",
-      "effective": "2026/12/17 上午 04:32:00",
-      "expires": "2026/12/17 下午 11:00:00",
       "summary": "",
       "link": "",
       "feedSource": "https://alerts.ncdr.nat.gov.tw/JSONAtomFeeds.ashx",
