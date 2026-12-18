@@ -1,11 +1,28 @@
 {
-  "updatedAt": "2026-12-18T23:27:33.174650+08:00",
+  "updatedAt": "2026-12-19T03:58:28.497359+08:00",
   "source": "NCDR 民生示警公開資料平台（JSON Atom + ATOM Feed；目標告警時間以 CAP sent 為準）",
   "feed": [
     "https://alerts.ncdr.nat.gov.tw/JSONAtomFeeds.ashx",
     "https://alerts.ncdr.nat.gov.tw/RssAtomFeeds.ashx"
   ],
   "alerts": [
+    {
+      "id": "CWA-Weather_extremely-rain_202612190255001",
+      "category": "",
+      "title": "降雨",
+      "status": "Actual",
+      "msgType": "Alert",
+      "author": "中央氣象署",
+      "updated": "2026-12-19T02:55:31+08:00",
+      "publishedAt": "2026-12-19T02:55:31+08:00",
+      "effective": "2026/12/19 上午 02:50:00",
+      "expires": "2026/12/19 下午 05:00:00",
+      "summary": "",
+      "link": "",
+      "feedSource": "https://alerts.ncdr.nat.gov.tw/JSONAtomFeeds.ashx",
+      "capCategory": "",
+      "isDrill": false
+    },
     {
       "id": "CWA-Weather_strong-wind_202612182227001",
       "category": "",
@@ -17,23 +34,6 @@
       "publishedAt": "2026-12-18T22:27:35+08:00",
       "effective": "2026/12/18 下午 10:26:00",
       "expires": "2026/12/19 下午 11:00:00",
-      "summary": "",
-      "link": "",
-      "feedSource": "https://alerts.ncdr.nat.gov.tw/JSONAtomFeeds.ashx",
-      "capCategory": "",
-      "isDrill": false
-    },
-    {
-      "id": "THB-Bobe_634_24207_43569_20261218201321",
-      "category": "",
-      "title": "道路封閉",
-      "status": "Actual",
-      "msgType": "Alert",
-      "author": "交通部公路局",
-      "updated": "2026-12-18T20:13:21+08:00",
-      "publishedAt": "2026-12-18T20:13:21+08:00",
-      "effective": "2026/12/18 下午 07:00:00",
-      "expires": "2026/12/19 上午 03:00:00",
       "summary": "",
       "link": "",
       "feedSource": "https://alerts.ncdr.nat.gov.tw/JSONAtomFeeds.ashx",
