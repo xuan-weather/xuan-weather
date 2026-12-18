@@ -482,7 +482,7 @@
         "no2": "12",
         "nox": "14.7",
         "no": "2.4",
-        "wind_speed": "",
+        "wind_speed": "1.7",
         "wind_direc": "109",
         "publishtime": "2026\/12\/18 08:00:00",
         "co_8hr": "0.2",
@@ -1692,7 +1692,7 @@
     {
         "sitename": "中壢",
         "county": "桃園市",
-        "aqi": "0",
+        "aqi": "55",
         "pollutant": "二氧化氮",
         "status": "普通",
         "so2": "1.2",
